@@ -1,6 +1,6 @@
 import { BenchIcon } from "./components/bench/BenchIcon";
 import { setConfiguredTimeZone } from "./shared/timeZone";
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { lazy, Suspense, useState, useCallback, useEffect, useMemo } from "react";
 import { useSnapshot } from "./hooks/useSnapshot";
 import { useAppRoute, useRoute } from "./hooks/useRoute";
 import { useSmoothWheel } from "./hooks/useSmoothWheel";
@@ -36,6 +36,7 @@ import {
 import { ConnectionBanner } from "./components/ui/ConnectionBanner";
 import { ErrorBanner } from "./components/ui/ErrorBanner";
 import {
+  ASK_ID,
   ACTIVITY_ID,
   SHOWCASE_ID,
   ENERGY_ID,
@@ -162,7 +163,11 @@ function placeholderSnapshot(
   };
 }
 
+const Workspace=lazy(()=>import("./components/Ask/Workspace"));
+
 function DashboardApp() {
+  const [askEnabled,enableAsk]=useState(false);
+  const [drawer,showDrawer]=useState(false);
   const {
     sparks: snapSparks,
     activeId,
@@ -244,6 +249,7 @@ function DashboardApp() {
   }, [liveSparks, orderOverride]);
 
 
+  useEffect(()=>{if(activeId===ASK_ID)showDrawer(false)},[activeId]);
   const isOverview = activeId === OVERVIEW_ID;
   const waiting = lastValidSnapshotAt == null;
   const live = connected && !telemetryStale && !snapshotError;
@@ -304,7 +310,7 @@ function DashboardApp() {
           );
         });
       fetchHealth()
-        .then((h) => { if (!cancelled) setAuthMode(h.authMode); })
+        .then((h) => { if (!cancelled) {setAuthMode(h.authMode);enableAsk(!!h.askEnabled);} })
         .catch(() => { if (!cancelled) setAuthMode(null); });
     };
     load();
@@ -438,6 +444,7 @@ function DashboardApp() {
     const cmds: PaletteCommand[] = [
       { id: "nav:overview", group: "Go to", label: "Overview", hint: "Fleet", icon: <GridIcon className="h-4 w-4" />, keywords: "home fleet", run: () => navigate(OVERVIEW_ID) },
     ];
+    if(askEnabled)cmds.push({id:"nav:ask",group:"Go to",label:"Ask sparkDash",keywords:"AI charts diagnostics",icon:<BoltIcon/>,run:()=>navigate(ASK_ID)});
     cmds.push(
       { id: "nav:tokens", group: "Go to", label: "Token totals", hint: "Page", icon: <TokensIcon className="h-4 w-4" />, keywords: "llm tokens generated prompt cached usage", run: () => navigate(TOKENS_ID) },
       { id: "nav:energy", group: "Go to", label: "Fleet energy", hint: "Page", icon: <BoltIcon className="h-4 w-4" />, keywords: "power kwh watts cost electricity", run: () => navigate(ENERGY_ID) },
@@ -480,12 +487,13 @@ function DashboardApp() {
       { id: "act:settings", group: "Actions", label: "Open settings", icon: <GearIcon className="h-4 w-4" />, keywords: "preferences density refresh", run: () => setShowSettings(true) }
     );
     return cmds;
-  }, [displaySparks, displayActive, navigate, toggleSidebar]);
+  }, [displaySparks, displayActive, navigate, toggleSidebar, askEnabled]);
 
   return (
     <div className="min-h-screen text-text">
       <div className={`app-shell${sideHidden ? " app-shell--side-hidden" : ""}`}>
         <AppSidebar
+          askEnabled={askEnabled}
           onCollapse={toggleSidebar}
           sparks={tabSparks}
           activeId={displayActive?.id ?? activeId}
@@ -525,12 +533,14 @@ function DashboardApp() {
                 spark<span className="brand__dash">Dash</span>
               </span>
             </a>
+            {askEnabled&&activeId!==ASK_ID&&<button type="button" className="btn" onClick={()=>showDrawer(true)}>Ask</button>}
             <button type="button" className="search-trigger" onClick={() => setShowPalette(true)} aria-label="Open command palette">
               <SearchIcon className="h-4 w-4" />
             </button>
             <ThemeSwitch />
           </header>
           <div className={`app-content${activeId === SHOWCASE_ID ? " app-content--wide" : ""}`}>
+            {askEnabled&&activeId!==ASK_ID&&<header className="ask-launch"><button type="button" className="btn btn--primary" onClick={()=>showDrawer(true)}><BoltIcon className="h-4 w-4"/>Ask sparkDash</button></header>}
             {(!isOverview || !waiting || snapshotError) && <ConnectionBanner
               connected={connected}
               lastValidSnapshotAt={lastValidSnapshotAt}
@@ -543,7 +553,11 @@ function DashboardApp() {
             )}
             <ErrorBanner message={actionError} onDismiss={() => setActionError(null)} />
             <main key={chartTimeZone} className={!live && !isOverview ? "telemetry-stale" : undefined}>
-              {activeId === TOKENS_ID ? (
+              {askEnabled&&(drawer||activeId===ASK_ID)&&<Suspense fallback={<p>Opening Ask…</p>}>
+                <Workspace compact={activeId!==ASK_ID} context={activeId??OVERVIEW_ID}
+                  expand={()=>{navigate(ASK_ID)}} close={()=>showDrawer(false)}/>
+              </Suspense>}
+              {activeId===ASK_ID ? (askEnabled?null:<p>Ask is unavailable.</p>) : activeId === TOKENS_ID ? (
                 <TokensPage sparks={displaySparks} onSelectSpark={navigate} />
               ) : activeId === ENERGY_ID ? (
                 <EnergyPage sparks={displaySparks} settings={settings} onSelectSpark={navigate} />

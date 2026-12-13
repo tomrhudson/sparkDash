@@ -10,3 +10,6 @@ node_modules/
 
 # Don't skip server/ or config/ in Docker build
 # They are needed at runtime
+config/ask/
+output/
+.playwright-cli/

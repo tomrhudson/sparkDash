@@ -1,6 +1,7 @@
 /** Reserved tab id for the cross-Spark overview (not a real Spark). */
 export const OVERVIEW_ID = "__overview__";
 /** Reserved ids for the dedicated fleet pages. */
+export const ASK_ID = "__ask__";
 export const TOKENS_ID = "__tokens__";
 export const ENERGY_ID = "__energy__";
 export const ACTIVITY_ID = "__activity__";
@@ -10,6 +11,7 @@ export const BENCH_PREFIX = "__bench__:";
 
 const FIXED_PATHS: Record<string, string> = {
   [OVERVIEW_ID]: "/",
+  [ASK_ID]: "/ask",
   [TOKENS_ID]: "/tokens",
   [ENERGY_ID]: "/energy",
   [ACTIVITY_ID]: "/activity",

@@ -34,7 +34,7 @@ function portOf(spark, body) {
  *   GET  …/runs/:rid, …/stream, …/result                  one run, its live output, its full result
  *   POST …/runs/:rid/(attach|stop|refresh), DELETE …/runs/:rid, DELETE …/watch
  */
-export function registerToolEvalRoutes(app, { registry, manager, store, allowRun, principalKey, rejectLimited }) {
+export function registerToolEvalRoutes(app, { registry, manager, store, allowRun, principalKey, rejectLimited, beforeStart }) {
   const base = "/api/sparks/:id/tool-eval";
 
   const sparkOr404 = (req, res) => {
@@ -201,6 +201,7 @@ export function registerToolEvalRoutes(app, { registry, manager, store, allowRun
       const owner = registry.getSpark(old.sparkId);
       if (owner?.online) void manager.removeRemote(owner, old.id);
     }
+    beforeStart?.();
     const started = manager.startRun(spark, { run, argv, env: prepared.built.env });
     if (!started.ok) {
       store.remove(run.id);

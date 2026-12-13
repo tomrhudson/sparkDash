@@ -25,6 +25,31 @@ The screenshot uses simulated telemetry. **Fleet overview** keeps totals for the
 
 Use **Pause animation** on the processor graphic to stop the motion. The browser remembers this choice. The graphic also respects the system’s reduced-motion setting and stops animating when it scrolls out of view.
 
+## Ask sparkDash
+
+Open **Ask sparkDash** for a compact analysis alongside the fleet, or use the sidebar and command palette for the full `/ask` workspace. Questions use local inference. Source panels display measured data, time windows and coverage. Open any response as a dashboard to adjust the panels, scope and widths, then save it. Refreshing a dashboard reads the data directly without invoking the model.
+
+**Diagnostics** combines continuous checks and on-demand reviews. Opening Ask enrolls the account in the daily review when scheduling is enabled. Uncheck the 7 AM New York review in Diagnostics to opt out. Jobs run once during that minute, skip busy or unavailable models and never backfill missed days. Conversations and findings expire after 30 days. Dashboards persist until deleted. Eight hours of recent GPU samples are available at native resolution. Longer views use five-minute rollups collected since activation, retained for 30 days. GPU history power is a percentage of the board limit.
+
+### Optional server setup
+
+The feature defaults off. Use the locked dependencies with `OPENUI_TELEMETRY_DISABLED=1 npm ci`. It requires an authenticated reverse proxy and a server-side bearer credential. Keep secrets in private runtime configuration. For the current local TensorFold integration set these environment variables.
+
+| Setting | Purpose |
+| --- | --- |
+| `SPARKDASH_ASK_ENABLED` | Set to `1` to enable the workspace |
+| `SPARKDASH_ASK_DAILY` | Set to `1` to enable daily reviews |
+| `SPARKDASH_ASK_PROXY` | Exact trusted proxy socket peer address |
+| `SPARKDASH_ASK_ORIGIN` | Exact browser origin, including scheme, without trailing slash |
+| `SPARKDASH_ASK_KEY` | Restricted local LiteLLM virtual key for chat only |
+| `SPARKDASH_TENSORFOLD_HEAD` | Registered node ID for read-only loopback SSH telemetry on port 8888 |
+| `SPARKDASH_ASK_DIR` | Optional private persistent directory, default `config/ask` |
+
+The proxy must authenticate requests, overwrite `X-Authentik-Uid` from the successful outpost response and supply the server bearer. Direct bearer-only requests cannot access private views. Keep the underlying TCP peer restricted to the trusted proxy for Ask. Private routes under `/api/ask/` cover status, chat, query, dashboards, diagnostics and conversations. Never forward client-provided identity. Keep private data out of images, public exports, diagnostic logs and shared volumes.
+
+The local router must serve `local-active` on loopback port 4000 with no external fallback. Keep the alias on the same Qwen head as the collector. The collector reads fixed health and metrics endpoints using the monitored node’s existing SSH login. It grants no model control. Chat accepts one generation at a time and yields to dashboard benchmarks. The OpenUI renderer receives only validated panel references. User questions and bounded evidence go to the local model. Review model interpretations against the source panels before acting.
+
+
 ### LLM Prompt Showcase
 
 <a href="./.github/llm-showcase.mp4">

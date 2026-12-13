@@ -1094,3 +1094,6 @@ a.rail-item {
     transform: perspective(160px) rotateY(-16deg) translateY(-2px);
   }
 }
+
+.ask-launch {display:flex; justify-content:flex-end; margin-bottom:12px}
+@media(max-width:767px){.ask-launch{display:none}}

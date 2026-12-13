@@ -7,6 +7,7 @@
 import { LLM_PROBE_TIMEOUT_MS } from "../config.js";
 import { classifyHostScope } from "../validate.js";
 import { llmProbeHost } from "./llmHost.js";
+import { sshExec } from "./ssh.js";
 import { openSshLlmTunnel } from "./llmTunnel.js";
 
 const FAIL_RESET_THRESHOLD = 3;
@@ -243,12 +244,50 @@ export class LlmProbe {
 
   /** Probe the LLM server and return a snapshot. */
   async probe() {
+    if (this.spark.id && process.env.SPARKDASH_TENSORFOLD_HEAD === this.spark.id &&
+        this.port === 8888 && !this.spark.isLocal && !this.spark.llmHost && this.spark.platform !== "windows") {
+      return this.probeLoopback();
+    }
     const snap = await this._probeOnce();
     // Only SSH may reach the engine (its port is not exposed): after repeated direct
     // failures, forward a local port through the unit's SSH login and probe that.
     if (!snap.available && (await this._maybeOpenTunnel())) return this._probeOnce();
     this._maybeDropTunnel();
     return snap;
+  }
+
+  // Read-only collector for a loopback TensorFold service with SSH forwarding disabled.
+  // No request parameters or registered host values enter the remote command.
+  async probeLoopback(execute = sshExec) {
+    try {
+      const output = await execute(this.spark,
+        "curl -q -fsS --noproxy '*' --max-time 2 http://127.0.0.1:8888/health && printf '\\n--metrics--\\n' && (curl -q -fsS --noproxy '*' --max-time 2 http://127.0.0.1:8888/metrics || true)",
+        { timeoutMs: 5000 });
+      const [json, counters = ""] = output.split("\n--metrics--\n");
+      const h = JSON.parse(json);
+      const name = h.model_ids?.[0] || h.model;
+      if (h.status !== "ok" || typeof name !== "string" || !name || typeof h.live !== "object" || !h.live) throw Error();
+      if (name !== this.modelId) this._resetDetection();
+      this.modelId = normalizeModelId(name);
+      this.models = [this.modelId];
+      this.serverIsOpenAI = this.authOpen = true;
+      this.backendType = "tensorfold";
+      this.requestsRunning = this.requestsWaiting = null;
+      this.slotsActive = 0;
+      this.generationTps = this.prefillTps = 0;
+      this.slotsTotal = Number.isInteger(h.max_batch_size) ? h.max_batch_size : 0;
+      this._applyTensorFoldLive(h);
+      const metric = (key) => this._getPromMetric(counters, "tensorfold:" + key);
+      this.totalOutputTokens = metric("generation_tokens_total") ?? 0;
+      this.totalPromptTokens = metric("prompt_tokens_total") ?? null;
+      this._noteSuccess();
+      return { ...this._getSnapshot(), via: "ssh-read", warming: h.warming !== false,
+        sampledAt: Date.now(), posture: {level:"ok",auth:"open",scope:"local",label:"Loopback",
+          detail:"Read-only SSH telemetry. The model listener is local to the head."} };
+    } catch {
+      this._noteFailure("Loopback telemetry unavailable");
+      return this._defaultLlm();
+    }
   }
 
   async _probeOnce() {

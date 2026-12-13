@@ -8,6 +8,7 @@
 # "network is unreachable". ECR public is the same official image, IPv4-first.
 ARG NODE_IMAGE=public.ecr.aws/docker/library/node:22-bookworm-slim
 FROM ${NODE_IMAGE} AS builder
+ENV OPENUI_TELEMETRY_DISABLED=1
 
 WORKDIR /app
 

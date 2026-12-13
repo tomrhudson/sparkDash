@@ -1,0 +1,302 @@
+.ask-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(560px, 100vw);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  background: var(--color-base);
+  color: var(--color-text);
+  border: 0;
+  border-left: 1px solid var(--color-border);
+  padding: 22px 18px 48px;
+  overscroll-behavior: contain;
+}
+.ask-drawer::backdrop {
+  background: rgb(4 7 14/0.44);
+  backdrop-filter: blur(3px);
+}
+.ask-work {
+  margin: auto;
+  max-width: 1220px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  line-height: 1.5;
+  font-size: 14px;
+  padding-bottom: 45px;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.ask-work h1,
+.ask-work h2,
+.ask-work h3 {
+  color: var(--color-text-strong);
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.ask-work h1 {
+  font-size: 26px;
+  margin-right: auto;
+}
+.ask-heading span,
+.ask-work a,
+.ask-prompts span {
+  color: var(--color-accent-text);
+}
+.ask-work h2 {
+  font-size: 18px;
+}
+.ask-work h3 {
+  font-size: 16px;
+}
+.ask-work small {
+  color: var(--color-muted);
+  display: block;
+  font-size: 12px;
+}
+.ask-work .ask-ready {
+  color: var(--color-success);
+}
+.ask-work .ask-warn,
+.ask-work [role="alert"] {
+  color: var(--color-warning);
+}
+.ask-work button,
+.ask-work select,
+.ask-work input:not([type="checkbox"], [type="range"]) {
+  max-width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+.ask-work button:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-text-strong);
+}
+.ask-work button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ask-work button[aria-pressed="true"] {
+  color: var(--color-accent-text);
+  background: var(--color-accent-soft);
+  border-color: transparent;
+}
+.ask-work button.ask-primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+.ask-work :focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.ask-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ask-actions strong {
+  margin-right: auto;
+}
+.ask-tabs {
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 10px;
+}
+.ask-work .ask-tabs button {
+  border: 0;
+  background: transparent;
+  font-weight: 550;
+}
+.ask-work .ask-tabs button[aria-pressed="true"] {
+  background: var(--color-accent-soft);
+}
+.ask-grid,
+.ask-prompts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ask-wide,
+.ask-grid > div:only-child {
+  grid-column: 1/-1;
+}
+.ask-work .ask-prompts button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 18px;
+  font-size: 14px;
+}
+.ask-work .ask-prompts span {
+  font-size: 18px;
+}
+.ask-hero {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  padding: 36px 30px;
+  border-radius: 20px;
+  border: 1px solid var(--color-border);
+  background: radial-gradient(ellipse at 80% 80%, var(--color-accent-soft), transparent 64%), var(--color-surface);
+}
+.ask-hero > div:first-child {
+  max-width: 52%;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.ask-hero h2 {
+  margin: 12px 0;
+  font-size: clamp(25px, 4.8cqw, 46px);
+  line-height: 1.08;
+  letter-spacing: -0.05em;
+}
+.ask-hero p {
+  color: var(--color-muted-strong);
+  max-width: 380px;
+}
+.ask-hero small {
+  font: 600 11px monospace;
+  color: var(--color-accent-text);
+  letter-spacing: 0.13em;
+}
+.ask-card,
+.ask-work form {
+  border-radius: 16px;
+  padding: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+}
+.ask-card > button {
+  justify-self: start;
+}
+.ask-editor,
+.ask-answer {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ask-answer {
+  padding: 16px 0;
+  border-top: 1px solid var(--color-border);
+}
+.ask-answer > button {
+  justify-self: start;
+}
+.ask-answer > h3 {
+  font-size: 19px;
+}
+.ask-work form {
+  border-color: var(--color-border-strong);
+  box-shadow: 0 8px 36px rgb(0 0 0/0.06);
+}
+.ask-work form:focus-within {
+  border-color: var(--color-accent);
+}
+.ask-work textarea {
+  color: inherit;
+  resize: vertical;
+  min-height: 56px;
+  background: transparent;
+  outline: none;
+  border: 0;
+  font-size: 16px;
+}
+.ask-work form button {
+  margin-left: auto;
+}
+.ask-table {
+  overflow: auto;
+  max-height: 380px;
+  overscroll-behavior: contain;
+}
+.ask-table table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ask-table td,
+.ask-table th {
+  border-bottom: 1px solid var(--color-border);
+  padding: 10px;
+  text-align: left;
+  white-space: nowrap;
+}
+.ask-table th {
+  color: var(--color-muted);
+  position: sticky;
+  top: 0;
+  background: var(--color-surface);
+}
+.ask-table td:last-child {
+  white-space: normal;
+  min-width: 80px;
+}
+.ask-chart svg,
+.ask-chart input {
+  display: block;
+  width: 100%;
+  accent-color: var(--color-accent);
+}
+.ask-chart svg {
+  height: 130px;
+  margin-top: 14px;
+}
+.ask-chart .ask-actions {
+  font-size: 12px;
+  margin: 8px 0;
+}
+@container (max-width:700px) {
+  .ask-grid,
+  .ask-prompts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ask-hero {
+    padding: 22px;
+  }
+  .ask-hero > div:first-child {
+    max-width: 100%;
+  }
+  .ask-hero .spark-core {
+    display: none;
+  }
+  .ask-work .ask-tabs button {
+    padding: 8px 6px;
+    font-size: 12px;
+  }
+  .ask-tabs {
+    gap: 4px;
+  }
+  .ask-heading h1 {
+    font-size: 21px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ask-drawer[open] {
+    animation: ask-in 0.2s ease-out;
+  }
+  @keyframes ask-in {
+    from {
+      opacity: 0.3;
+      transform: translateX(50px);
+    }
+  }
+}

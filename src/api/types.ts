@@ -375,7 +375,9 @@ export interface LlmMetrics {
   available: boolean;
   backend: "vllm" | "llama.cpp" | "sglang" | "ds4" | "exl3" | "q27" | "tensorfold" | "freetoken" | null;
   /** How the monitor reaches the engine: its own address, or an SSH forward when only SSH gets there. */
-  via?: "direct" | "ssh-tunnel";
+  via?: "direct" | "ssh-tunnel" | "ssh-read";
+  warming?: boolean;
+  sampledAt?: number;
   modelId: string | null;
   modelPath: string | null;
   /** Exact served request IDs from /v1/models, in response order. */
@@ -684,6 +686,7 @@ export interface FleetEnergy {
 export type AuthMode = "bearer" | "loopback-open" | "open-remote" | "required-missing";
 
 export interface HealthResponse {
+  askEnabled?: boolean;
   ok: boolean;
   bindHost: string;
   authMode: AuthMode;

@@ -1,3 +1,4 @@
+import { registerAsk } from "./ask/routes.js";
 import express from "express";
 import { createServer } from "http";
 import { WebSocketServer } from "ws";
@@ -315,7 +316,10 @@ function sampleGpuHistory() {
       const draw = gpu.power?.draw;
       const limit = gpu.power?.limit;
       const powerPct = Number.isFinite(draw) && Number.isFinite(limit) && limit > 0 ? Math.min(100, (draw / limit) * 100) : null;
-      gpuHistory.record(snap.id, Date.now(), gpu.usage, gpu.temperature, powerPct, deviceReadings(gpu.gpus));
+      const at = Date.now();
+      if (gpuHistory.record(snap.id, at, gpu.usage, gpu.temperature, powerPct, deviceReadings(gpu.gpus))) {
+        ask?.rollups.add(snap.id, at, gpu.usage, gpu.temperature, powerPct);
+      }
     }
   } catch {
     /* sampling must never break the server */
@@ -469,6 +473,28 @@ app.get("/api/auth/status", createHostGuardMiddleware(), (req, res) => {
   res.json(authStatus(req));
 });
 app.use(createAuthMiddleware());
+let ask;
+try {
+  ask = registerAsk(app, {
+    nodes: orderedSnapshots,
+    success: id => monitors.get(id)?.lastSuccess(),
+    gpu: gpuHistory, energy: fleetEnergyTracker, tokens: llmTokenLedger, events: eventLog,
+    decode: decodeBenchManager, prefill: prefillBenchManager, quality: qualityBenchManager,
+    tool: toolEvalStore,
+    busy: () => activeBenchJobCount() > 0 || registry.sparkIds.some(id =>
+      toolEvalManager.activeJob(id) || toolEvalStore.list({sparkId:id}).some(r=>r.status==="running") || showcaseManager.getActive(id))
+  }, {
+    enabled: process.env.SPARKDASH_ASK_ENABLED === "1",
+    daily: process.env.SPARKDASH_ASK_DAILY === "1",
+    root: process.env.SPARKDASH_ASK_DIR || path.join(ROOT, "config", "ask"),
+    proxy: process.env.SPARKDASH_ASK_PROXY,
+    origin: process.env.SPARKDASH_ASK_ORIGIN,
+    head: process.env.SPARKDASH_TENSORFOLD_HEAD,
+  });
+} catch {
+  console.warn("[ask] Private storage unavailable. Assistant disabled.");
+}
+if (!ask) app.use("/api/ask", (_req,res)=>res.sendStatus(404));
 
 /** Fleet event log, newest first. Query: limit, sparkId, sinceId. */
 app.get("/api/events", (req, res) => {
@@ -529,7 +555,7 @@ app.post("/api/restart", (_req, res) => {
 });
 
 app.get("/api/health", (_req, res) => {
-  res.json(inspectHealth(process.env.BIND_HOST || "127.0.0.1"));
+  res.json({...inspectHealth(process.env.BIND_HOST || "127.0.0.1"), askEnabled: Boolean(ask)});
 });
 
 function clientKey(req) {
@@ -794,6 +820,7 @@ app.post("/api/sparks/:id/test", async (req, res) => {
 registerToolEvalRoutes(app, {
   registry,
   manager: toolEvalManager,
+  beforeStart: () => ask?.cancel(),
   store: toolEvalStore,
   allowRun: allowToolEval,
   principalKey,
@@ -1396,6 +1423,7 @@ app.post("/api/sparks/:id/llm/bench", async (req, res) => {
   try {
     if (!consumeBenchStartQuota(req, res)) return;
     const benchDebug = Boolean(getSettings().benchDebugTraces);
+    ask?.cancel();
     const job = decodeBenchManager.start({
       sparkId: spark.id,
       lanIp: llmProbeHost(spark),
@@ -1572,6 +1600,7 @@ app.post("/api/sparks/:id/llm/prefill-bench", async (req, res) => {
 
   try {
     if (!consumeBenchStartQuota(req, res)) return;
+    ask?.cancel();
     const job = prefillBenchManager.start({
       contextLength,
       sparkId: spark.id,
@@ -1712,6 +1741,7 @@ app.post("/api/sparks/:id/llm/quality-bench", async (req, res) => {
 
   try {
     if (!consumeBenchStartQuota(req, res)) return;
+    ask?.cancel();
     const job = qualityBenchManager.start({
       sparkId: spark.id,
       lanIp: llmProbeHost(spark),
@@ -2353,6 +2383,7 @@ async function shutdown(signal) {
   try {
     clearInterval(gpuHistoryTimer);
     gpuHistory.stop();
+    ask?.stop();
   } catch (err) {
     console.error("[sparkDash] failed to flush GPU history:", err.message);
   }

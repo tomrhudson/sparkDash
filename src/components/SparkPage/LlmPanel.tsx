@@ -562,6 +562,7 @@ export function LlmPanel({
         <div className="sp-actions">
           {available && backend && (
             <>
+              {llm?.via === "ssh-read" && <Tag title="Read-only local telemetry over SSH">via SSH</Tag>}
               {llm?.via === "ssh-tunnel" && (
                 <Tag title="This engine's port is not reachable from the dashboard, so it is read through an SSH tunnel to the unit">
                   via SSH

@@ -18,7 +18,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { AuthMode, SparkSnapshot } from "../../api/types";
-import { ACTIVITY_ID, ENERGY_ID, OVERVIEW_ID, SHOWCASE_ID, TOKENS_ID, benchId, idToPath } from "../../constants";
+import { ASK_ID, ACTIVITY_ID, ENERGY_ID, OVERVIEW_ID, SHOWCASE_ID, TOKENS_ID, benchId, idToPath } from "../../constants";
 import { BENCH_TYPES } from "../bench/benchCatalog";
 import { BoltIcon, ChevronDownIcon, GearIcon, GithubIcon, GlobeIcon, GridIcon, ListIcon, PanelLeftIcon, PlusIcon, SearchIcon, TerminalIcon, TokensIcon, XLogoIcon } from "../ui/icons";
 import { OpenAccessChip } from "../OpenAccessChip";
@@ -26,6 +26,7 @@ import { ThemeSwitch } from "../ThemeSwitch";
 import { isThrottling, railSubLabel } from "./sparkSummary";
 
 interface AppSidebarProps {
+  askEnabled?: boolean;
   sparks: SparkSnapshot[];
   activeId: string | null;
   onSelect: (id: string) => void;
@@ -133,6 +134,7 @@ function RailSpark({
 
 /** Left fleet rail: brand, workspace links, reorderable Spark list, settings and live-link status. */
 export function AppSidebar({
+  askEnabled,
   sparks,
   activeId,
   onSelect,
@@ -244,6 +246,10 @@ export function AppSidebar({
             <GridIcon className="h-4 w-4" />
             <span className="rail-item__name">Overview</span>
           </a>
+          {askEnabled&&<a href={idToPath(ASK_ID)} className={activeId===ASK_ID?"rail-item is-active":"rail-item"}
+            aria-current={activeId===ASK_ID?"page":undefined} onClick={inApp(()=>onSelect(ASK_ID))}>
+            <BoltIcon className="h-4 w-4"/><span className="rail-item__name">Ask sparkDash</span>
+          </a>}
           <a
             href={idToPath(TOKENS_ID)}
             className={`rail-item ${activeId === TOKENS_ID ? "is-active" : ""}`}
