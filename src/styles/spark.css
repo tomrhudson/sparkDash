@@ -307,7 +307,7 @@
   --c: var(--color-accent);
 }
 .c-violet {
-  --c: var(--color-violet);
+  --c: var(--color-chart-alt);
 }
 .c-info {
   --c: var(--color-info);
@@ -412,7 +412,7 @@
   background: var(--color-info);
 }
 .sp-seg--system {
-  background: var(--color-violet);
+  background: var(--color-chart-alt);
 }
 .sp-seg--free {
   background: var(--color-surface-hover);
@@ -427,7 +427,7 @@
   --c: var(--color-info);
 }
 .sp-key--system {
-  --c: var(--color-violet);
+  --c: var(--color-chart-alt);
 }
 .sp-key--free {
   --c: var(--color-surface-hover);

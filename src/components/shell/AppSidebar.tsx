@@ -156,6 +156,10 @@ export function AppSidebar({
       return true;
     }
   });
+  useEffect(() => {
+    if (benchType) setBenchOpen(true);
+  }, [benchType]);
+
   const toggleBench = () =>
     setBenchOpen((open) => {
       try {
@@ -223,59 +227,9 @@ export function AppSidebar({
       <div className="side-tools">
         <button type="button" className="search-trigger" onClick={onOpenSearch} aria-label="Open command palette">
           <SearchIcon className="h-4 w-4 shrink-0" />
-          <span>Jump to…</span>
+          <span>Search…</span>
           <span className="kbd">Ctrl K</span>
         </button>
-      </div>
-
-      <div className="min-h-0">
-        <div className="rail-label">
-          <span>Sparks</span>
-          <button type="button" onClick={onAdd} title="Add Spark / GPU host" aria-label="Add Spark or GPU host">
-            <PlusIcon className="h-3.5 w-3.5" />
-          </button>
-        </div>
-        {canReorder ? (
-          <DndContext
-            sensors={sensors}
-            accessibility={RAIL_ANNOUNCEMENTS}
-            collisionDetection={closestCenter}
-            onDragStart={() => setDragging(true)}
-            onDragEnd={handleDragEnd}
-            onDragCancel={() => {
-              markRailDrop();
-              setDragging(false);
-            }}
-          >
-            <SortableContext items={items} strategy={verticalListSortingStrategy}>
-              <nav className="rail-list" aria-label="Sparks">
-                {ordered.map((s) => (
-                  <RailSpark key={s.id} spark={s} isActive={activeId === s.id} onSelect={onSelect} />
-                ))}
-              </nav>
-            </SortableContext>
-          </DndContext>
-        ) : (
-          <nav className="rail-list" aria-label="Sparks">
-            {sparks.map((s) => (
-              <div key={s.id} className={`rail-item ${activeId === s.id ? "is-active" : ""}`}>
-                <a
-                  href={idToPath(s.id)}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 border-0 bg-transparent p-0 text-left text-inherit no-underline"
-                  onClick={inApp(() => onSelect(s.id))}
-                  aria-current={activeId === s.id ? "page" : undefined}
-                >
-                  <i className={dotClass(s)} aria-hidden />
-                  <span className="rail-item__name">{s.name}</span>
-                </a>
-                <span className="rail-item__sub">{railSubLabel(s)}</span>
-              </div>
-            ))}
-          </nav>
-        )}
-        {sparks.length === 0 ? (
-          <p className="px-2.5 pt-1 text-xs text-muted">No Sparks yet. Use + to add one.</p>
-        ) : null}
       </div>
 
       <div>
@@ -335,13 +289,13 @@ export function AppSidebar({
             type="button"
             className="rail-label rail-label--toggle"
             onClick={toggleBench}
-            aria-expanded={benchOpen || benchType != null}
+            aria-expanded={benchOpen}
             aria-controls="rail-benchmarks"
           >
             <span>Benchmarks</span>
-            <ChevronDownIcon className={`h-3 w-3 transition-transform ${benchOpen || benchType != null ? "" : "-rotate-90"}`} />
+            <ChevronDownIcon className={`h-3 w-3 transition-transform ${benchOpen ? "" : "-rotate-90"}`} />
           </button>
-          <nav className="rail-list" id="rail-benchmarks" aria-label="Benchmarks" hidden={!(benchOpen || benchType != null)}>
+          <nav className="rail-list" id="rail-benchmarks" aria-label="Benchmarks" hidden={!benchOpen}>
             {BENCH_TYPES.map((b) => (
               <div key={b.id}>
                 <a
@@ -359,6 +313,56 @@ export function AppSidebar({
           </nav>
         </div>
       ) : null}
+
+      <div className="min-h-0">
+        <div className="rail-label">
+          <span>Sparks</span>
+          <button type="button" onClick={onAdd} title="Add Spark / GPU host" aria-label="Add Spark or GPU host">
+            <PlusIcon className="h-3.5 w-3.5" />
+          </button>
+        </div>
+        {canReorder ? (
+          <DndContext
+            sensors={sensors}
+            accessibility={RAIL_ANNOUNCEMENTS}
+            collisionDetection={closestCenter}
+            onDragStart={() => setDragging(true)}
+            onDragEnd={handleDragEnd}
+            onDragCancel={() => {
+              markRailDrop();
+              setDragging(false);
+            }}
+          >
+            <SortableContext items={items} strategy={verticalListSortingStrategy}>
+              <nav className="rail-list" aria-label="Sparks">
+                {ordered.map((s) => (
+                  <RailSpark key={s.id} spark={s} isActive={activeId === s.id} onSelect={onSelect} />
+                ))}
+              </nav>
+            </SortableContext>
+          </DndContext>
+        ) : (
+          <nav className="rail-list" aria-label="Sparks">
+            {sparks.map((s) => (
+              <div key={s.id} className={`rail-item ${activeId === s.id ? "is-active" : ""}`}>
+                <a
+                  href={idToPath(s.id)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 border-0 bg-transparent p-0 text-left text-inherit no-underline"
+                  onClick={inApp(() => onSelect(s.id))}
+                  aria-current={activeId === s.id ? "page" : undefined}
+                >
+                  <i className={dotClass(s)} aria-hidden />
+                  <span className="rail-item__name">{s.name}</span>
+                </a>
+                <span className="rail-item__sub">{railSubLabel(s)}</span>
+              </div>
+            ))}
+          </nav>
+        )}
+        {sparks.length === 0 ? (
+          <p className="px-2.5 pt-1 text-xs text-muted">{connected ? "No visible Sparks" : "Waiting for telemetry…"}</p>
+        ) : null}
+      </div>
 
       <div className="rail-foot">
         <div className="rail-settings">

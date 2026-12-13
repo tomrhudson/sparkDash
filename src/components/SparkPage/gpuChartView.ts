@@ -13,7 +13,7 @@ export const GPU_METRICS: ReadonlyArray<{ id: GpuMetric; label: string; unit: st
 const GPU_COLORS = [
   "var(--color-accent)",
   "var(--color-info)",
-  "var(--color-violet)",
+  "var(--color-chart-alt)",
   "var(--color-success)",
   "var(--color-warning)",
   "var(--color-mem-engine)",
@@ -22,7 +22,7 @@ export const gpuColor = (position: number): string => GPU_COLORS[position % GPU_
 
 const METRIC_COLORS: Record<GpuMetric, string> = {
   usage: "var(--color-accent)",
-  powerPct: "var(--color-violet)",
+  powerPct: "var(--color-chart-alt)",
   temp: "var(--color-info)",
 };
 

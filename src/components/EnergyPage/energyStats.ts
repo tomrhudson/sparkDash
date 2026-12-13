@@ -32,7 +32,7 @@ export const fixedTz = (minutes: number): TzOffsetFn => () => minutes;
 export const NODE_COLORS = [
   "var(--color-accent)",
   "var(--color-info)",
-  "var(--color-violet)",
+  "var(--color-chart-alt)",
   "var(--color-success)",
   "var(--color-warning)",
   "var(--color-danger)",

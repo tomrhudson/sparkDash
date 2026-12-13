@@ -466,7 +466,7 @@ function EnergyBody({
                   height={200}
                   format={(v) => (v < 10 ? v.toFixed(1) : String(Math.round(v)))}
                   unit="Wh / 1k tok"
-                  color="var(--color-violet)"
+                  color="var(--color-chart-alt)"
                   ariaLabel={`Energy per 1,000 generated tokens per ${unit}`}
                 />
               </section>

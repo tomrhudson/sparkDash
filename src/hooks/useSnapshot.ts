@@ -112,6 +112,7 @@ export function useSnapshot() {
     clearTimeout(reconnectTimer.current);
     const ws = wsRef.current;
     if (ws) {
+      ws.onopen = null;
       ws.onclose = null;
       ws.onerror = null;
       ws.onmessage = null;
@@ -130,15 +131,14 @@ export function useSnapshot() {
     };
   }, [connect, disposeSocket]);
 
+  const reconnect = useCallback(() => {
+    disposeSocket();
+    setConnected(false);
+    connect();
+  }, [connect, disposeSocket]);
+
   // A new (or cleared) token takes effect immediately: reconnect with it.
-  useEffect(
-    () =>
-      onTokenChange(() => {
-        disposeSocket();
-        connect();
-      }),
-    [connect, disposeSocket]
-  );
+  useEffect(() => onTokenChange(reconnect), [reconnect]);
 
   // ─── Derived state ──────────────────────────────────────
   const activeSpark = sparks.find((s) => s.id === activeId) || null;
@@ -146,6 +146,7 @@ export function useSnapshot() {
   return {
     sparks,
     connected,
+    reconnect,
     activeId,
     setActiveId,
     activeSpark,

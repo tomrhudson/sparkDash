@@ -4,20 +4,26 @@ import { isWorkerSpark } from "../../api/sparkRole";
 import { updateAllHermes, wakeAllSparks } from "../../api/client";
 import { ShutdownAll } from "../ShutdownAll";
 import { FleetEnergyCard } from "./FleetEnergyCard";
-import { FleetAlertStrip } from "./FleetAlertStrip";
+import { deriveAlerts, FleetAlertStrip } from "./FleetAlertStrip";
 import { FleetTokenTotals } from "./FleetTokenTotals";
 import { FleetKpis } from "./FleetKpis";
-import { ACTIVITY_ID, ENERGY_ID, TOKENS_ID } from "../../constants";
+import { ACTIVITY_ID, ENERGY_ID, TOKENS_ID, idToPath } from "../../constants";
 import { SparkCard } from "./SparkCard";
 import { ActivityFeed } from "./ActivityFeed";
-import { ActivityIcon, PowerOnIcon, RotateIcon } from "../ui/icons";
+import { ActivityIcon, PlusIcon, ServerIcon, ChevronRightIcon, PowerOnIcon, RotateIcon } from "../ui/icons";
 import { formatMb } from "../../shared/formatBytes";
 import { vramContextFor } from "../../shared/vramBreakdown";
 import { makeHeadResolver } from "../../shared/sparkHead";
+import { SparkCore } from "./SparkCore";
+import { AppLink } from "../ui/AppLink";
 import "../../styles/overview.css";
 
 interface OverviewPageProps {
   sparks: SparkSnapshot[];
+  connection?: "live" | "stale" | "waiting";
+  onRetry?: () => void;
+  onAdd?: () => void;
+  onSettings?: () => void;
   hideOffline?: boolean;
   hideWorkers?: boolean;
   showFleetEnergy?: boolean;
@@ -35,6 +41,10 @@ interface OverviewPageProps {
 
 export function OverviewPage({
   sparks,
+  connection = "live",
+  onRetry,
+  onAdd,
+  onSettings,
   hideOffline = false,
   hideWorkers = false,
   showFleetEnergy = true,
@@ -46,24 +56,34 @@ export function OverviewPage({
   onSelectSpark,
   onNavigate,
 }: OverviewPageProps) {
+  const [retrying, setRetrying] = useState(false);
+  useEffect(() => {
+    if (!retrying) return;
+    const timer = setTimeout(() => setRetrying(false), 1500);
+    return () => clearTimeout(timer);
+  }, [retrying]);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "online" | "offline" | "issues">("all");
   const withoutWorkers = useMemo(
     () => (hideWorkers ? sparks.filter((s) => !isWorkerSpark(s)) : sparks),
     [sparks, hideWorkers]
   );
+  const issueIds = useMemo(() => {
+    if (!showOverviewSearch || statusFilter !== "issues") return null;
+    return new Set(deriveAlerts(sparks).map((alert) => alert.spark.id));
+  }, [sparks, showOverviewSearch, statusFilter]);
   // Stable between renders that change nothing it depends on (a keystroke elsewhere, a dialog).
   const visibleSparks = useMemo(
     () =>
       withoutWorkers.filter((spark) => {
-        if (hideOffline && !spark.online) return false;
+        if (hideOffline && !spark.online && !(showOverviewSearch && statusFilter === "offline")) return false;
         if (showOverviewSearch && query && !spark.name.toLowerCase().includes(query.toLowerCase())) return false;
         if (showOverviewSearch && statusFilter === "online" && !spark.online) return false;
         if (showOverviewSearch && statusFilter === "offline" && spark.online) return false;
-        if (showOverviewSearch && statusFilter === "issues" && spark.online && !spark.metrics.storage.some((disk) => disk.percentage >= 90)) return false;
+        if (issueIds && !issueIds.has(spark.id) && !spark.health?.length) return false;
         return true;
       }),
-    [withoutWorkers, hideOffline, showOverviewSearch, query, statusFilter]
+    [withoutWorkers, hideOffline, showOverviewSearch, query, statusFilter, issueIds]
   );
   // Head lookup and VRAM contexts for the whole fleet in one pass (not one scan per card).
   const cardContext = useMemo(() => {
@@ -83,7 +103,7 @@ export function OverviewPage({
   /** Spark ids we started a batch Hermes update on; drives the live progress bar. */
   const [batchRun, setBatchRun] = useState<string[] | null>(null);
 
-  const onlineShutdownCount = sparks.filter((s) => s.online).length;
+  const onlineCount = sparks.filter((s) => s.online).length;
   const hermesMonitoredCount = sparks.filter((s) => s.hermes?.monitoring).length;
   const hermesPendingUpdateCount = sparks.filter((s) => s.hermes?.updateAvailable === true).length;
 
@@ -105,19 +125,14 @@ export function OverviewPage({
     return { total: batchRun.length, done, failed };
   })();
 
-  // Once every started update has settled (success/error), dismiss the progress bar.
+  // A new snapshot arrives more often than this timeout. Only restart it
+  // when settlement changes, or when a new batch begins.
+  const settled = batchProg != null && batchProg.done === batchProg.total;
   useEffect(() => {
-    if (!batchRun || batchRun.length === 0) return;
-    const settled = batchRun.reduce((n, id) => {
-      const h = sparks.find((s) => s.id === id)?.hermes;
-      if (!h) return n;
-      return n + (h.status === "success" || h.status === "error" || h.finishedAt != null ? 1 : 0);
-    }, 0);
-    if (settled === batchRun.length) {
-      const t = setTimeout(() => setBatchRun(null), 6000);
-      return () => clearTimeout(t);
-    }
-  }, [batchRun, sparks]);
+    if (!settled) return;
+    const timer = setTimeout(() => setBatchRun(null), 6000);
+    return () => clearTimeout(timer);
+  }, [batchRun, settled]);
 
   async function handleUpdateAllHermes() {
     if (hermesMonitoredCount === 0) return;
@@ -175,45 +190,58 @@ export function OverviewPage({
     }
   }
 
-  if (withoutWorkers.length === 0 || (hideOffline && withoutWorkers.every((spark) => !spark.online))) {
-    const allWorkersHidden = hideWorkers && sparks.length > 0 && withoutWorkers.length === 0;
-    const allOffline = hideOffline && withoutWorkers.length > 0;
-    const title = allWorkersHidden
-      ? "Worker nodes are hidden"
-      : allOffline
-        ? "All Sparks are offline"
-        : "No Sparks registered";
-    const detail = allWorkersHidden
-      ? "Hide worker nodes is on in Settings. Turn it off to show Worker-role Sparks again."
-      : allOffline
-        ? "Auto-hide is enabled and no Sparks are currently online."
-        : "Click the + tab to add a DGX Spark unit.";
-    return (
-      <div className="panel ov mx-auto mt-16 max-w-md p-8 text-center">
-        <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft text-accent">
-          <ActivityIcon className="h-5 w-5" />
-        </div>
-        <h2 className="text-sm font-semibold text-text-strong">{title}</h2>
-        <p className="mt-1 text-xs text-muted">{detail}</p>
-      </div>
-    );
-  }
-
-  const onlineCount = visibleSparks.filter((s) => s.online).length;
-  const memTotalMb = sparks.reduce((n, s) => n + (s.metrics.gpu?.vram?.total || s.metrics.unifiedMemory?.total || 0), 0);
+  const waiting = connection === "waiting";
+  const empty = sparks.length === 0;
+  const allHidden = !empty && withoutWorkers.length === 0;
+  const allOffline = hideOffline && withoutWorkers.length > 0 && withoutWorkers.every((s) => !s.online);
+  const capacity = sparks.reduce((n, s) => n + (s.metrics.gpu?.vram?.total || s.metrics.unifiedMemory?.total || 0), 0);
+  const subtitle = [
+    capacity > 0 ? `${formatMb(capacity)} ${sparks.some((s) => s.kind === "host") ? "total GPU memory" : "unified memory"}` : null,
+    hiddenWorkerCount ? `${hiddenWorkerCount} worker${hiddenWorkerCount === 1 ? "" : "s"} hidden` : null,
+  ].filter(Boolean).join(" · ");
 
   return (
     <div className="ov">
       <div className="ov-title">
-        <div>
-          <h1>Overview</h1>
-          <div className="ov-meta">
-            {sparks.length} Spark{sparks.length === 1 ? "" : "s"}
-            <span className="tag tag--good">{onlineCount}/{visibleSparks.length} online</span>
-            {memTotalMb > 0 ? <span>{formatMb(memTotalMb)} unified memory</span> : null}
-            {hiddenWorkerCount > 0 ? <span>{hiddenWorkerCount} worker{hiddenWorkerCount === 1 ? "" : "s"} hidden</span> : null}
-          </div>
+        <h1>Fleet overview</h1>
+        <div className="ov-btns">
+          <span className="ov-status" role="status">
+            <i className={`sdot ${connection === "live" ? "" : "sdot--warn"}`} />
+            {waiting ? "Connecting" : connection === "live" ? "Live" : "Stale data"}
+          </span>
+          {onAdd && <button type="button" className="btn btn--primary" onClick={onAdd}>
+            <PlusIcon className="h-4 w-4" /> Add Spark
+          </button>}
         </div>
+      </div>
+      <section className="ov-hero" aria-label="Fleet status">
+        <SparkCore />
+        <div className="ov-intro">
+          <div className="ov-kicker"><ActivityIcon className="h-4 w-4" /> Fleet status</div>
+          <h2>{waiting ? "Waiting for telemetry" : connection === "stale" ? "Telemetry interrupted" :
+            empty ? "No Sparks registered" : `${onlineCount} of ${sparks.length} ${sparks.length === 1 ? "unit" : "units"} online`}</h2>
+          <p>{waiting ? "Connecting to the server. Retries are automatic." :
+            connection === "stale" ? "Showing the last known fleet readings." :
+            empty ? "Add a DGX Spark or GPU host to start monitoring." :
+            subtitle || "Monitoring GPU, memory and power across your fleet."}</p>
+          {connection !== "live" && onRetry ? (
+            <button type="button" className="btn" onClick={() => { setRetrying(true); onRetry(); }} disabled={retrying}>
+              <RotateIcon className={`h-3.5 w-3.5${retrying ? " animate-spin" : ""}`} />
+              {retrying ? "Reconnecting…" : "Retry connection"}
+            </button>
+          ) : empty && onAdd ? (
+            <button type="button" className="btn" onClick={onAdd}><PlusIcon className="h-4 w-4" /> Add first Spark</button>
+          ) : onNavigate && (
+            <AppLink className="btn" href={idToPath(ACTIVITY_ID)} onNavigate={() => onNavigate(ACTIVITY_ID)}>
+              View activity <ChevronRightIcon className="h-3.5 w-3.5" />
+            </AppLink>
+          )}
+        </div>
+      </section>
+      <FleetAlertStrip sparks={sparks} onSelect={onSelectSpark} showExceptions={showFleetExceptions} temperatureUnit={temperatureUnit} />
+      <FleetKpis sparks={sparks} waiting={waiting} />
+      {!empty && <div className="ov-units">
+        <h2>Sparks <span className="tag">{visibleSparks.length}</span></h2>
         <div className="ov-btns">
           {batchMsg && (
             <span className={`ov-batchmsg ${batchMsg.tone === "ok" ? "is-ok" : "is-err"}`} role="status">
@@ -238,54 +266,49 @@ export function OverviewPage({
               </div>
             </div>
           )}
-          {sparks.length > 0 && (
-            <>
-              {hermesMonitoredCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => void handleUpdateAllHermes()}
-                  disabled={batchLoading}
-                  title="Run `hermes update` on every Spark with Hermes Agent enabled"
-                  className={`btn ${hermesPendingUpdateCount > 0 ? "ov-btn--pending" : ""}`}
+          {hermesMonitoredCount > 0 && (
+            <button
+              type="button"
+              onClick={() => void handleUpdateAllHermes()}
+              disabled={batchLoading}
+              title="Run `hermes update` on every Spark with Hermes Agent enabled"
+              className={`btn ${hermesPendingUpdateCount > 0 ? "ov-btn--pending" : ""}`}
+            >
+              <RotateIcon className="h-3.5 w-3.5" />
+              Update Hermes
+              {hermesPendingUpdateCount > 0 && (
+                <span
+                  className="ov-badge"
+                  title={`${hermesPendingUpdateCount} Spark${hermesPendingUpdateCount === 1 ? "" : "s"} with a Hermes update available`}
                 >
-                  <RotateIcon className="h-3.5 w-3.5" />
-                  Update Hermes
-                  {hermesPendingUpdateCount > 0 && (
-                    <span
-                      className="ov-badge"
-                      title={`${hermesPendingUpdateCount} Spark${hermesPendingUpdateCount === 1 ? "" : "s"} with a Hermes update available`}
-                    >
-                      {hermesPendingUpdateCount}
-                    </span>
-                  )}
-                </button>
+                  {hermesPendingUpdateCount}
+                </span>
               )}
-              {sparks.some((spark) => spark.kind === "host") && (
-                <button
-                  type="button"
-                  onClick={() => void handleWakeAll()}
-                  disabled={batchLoading}
-                  title="Wake dedicated GPU hosts that have a MAC configured. DGX Spark has no Wake-on-LAN."
-                  className="btn"
-                >
-                  <PowerOnIcon className="h-3.5 w-3.5" />
-                  Wake all
-                </button>
-              )}
-              <ShutdownAll sparks={sparks} className="ov-shutdown" />
-            </>
+            </button>
           )}
+          {sparks.some((spark) => spark.kind === "host") && (
+            <button
+              type="button"
+              onClick={() => void handleWakeAll()}
+              disabled={batchLoading}
+              title="Wake dedicated GPU hosts that have a MAC configured. DGX Spark has no Wake-on-LAN."
+              className="btn"
+            >
+              <PowerOnIcon className="h-3.5 w-3.5" />
+              Wake all
+            </button>
+          )}
+          <ShutdownAll sparks={sparks} className="ov-shutdown" />
         </div>
-      </div>
+      </div>}
 
-      <FleetAlertStrip sparks={sparks} onSelect={onSelectSpark} showExceptions={showFleetExceptions} temperatureUnit={temperatureUnit} />
-
-      {showOverviewSearch ? (
+      {showOverviewSearch && !empty ? (
         <div className="ov-search" role="search" aria-label="Filter fleet units">
           <input
+            type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search up to 12 units"
+            placeholder="Search units by name"
             aria-label="Search units by name"
             className="ov-input"
           />
@@ -295,7 +318,7 @@ export function OverviewPage({
             aria-label="Filter units by status"
             className="ov-input ov-input--select"
           >
-            <option value="all">All status</option>
+            <option value="all">All statuses</option>
             <option value="online">Online</option>
             <option value="offline">Offline</option>
             <option value="issues">Issues</option>
@@ -304,9 +327,16 @@ export function OverviewPage({
       ) : null}
 
       <div className="ov-grid">
-        <div className="ov-sparks" data-count={visibleSparks.length}>
+        {!empty && <div className="ov-sparks" data-count={visibleSparks.length}>
           {visibleSparks.length === 0 && (
-            <p className="panel ov-empty">No units match the current search and status filters.</p>
+            <div className="panel ov-empty">
+              {allHidden ? "Worker nodes are hidden" : allOffline ? "All visible Sparks are offline" : "No units match these filters."}
+              {allHidden || allOffline ? (
+                <button className="btn btn--sm" onClick={onSettings}>Open settings</button>
+              ) : (
+                <button className="btn btn--sm" onClick={() => { setQuery(""); setStatusFilter("all"); }}>Clear filters</button>
+              )}
+            </div>
           )}
           {visibleSparks.map((spark) => {
             const ctx = cardContext.get(spark.id);
@@ -321,13 +351,23 @@ export function OverviewPage({
               />
             );
           })}
-        </div>
-        <FleetKpis sparks={visibleSparks} snapshotKey={sparks} />
-        <div className="ov-side">
-          {showFleetEnergy ? <FleetEnergyCard nodeCount={sparks.length} nodeNames={Object.fromEntries(sparks.map((s) => [s.id, s.name]))} onOpenDetails={onNavigate ? () => onNavigate(ENERGY_ID) : undefined} /> : null}
-          {showLlmTokenTotals ? <FleetTokenTotals onOpenDetails={onNavigate ? () => onNavigate(TOKENS_ID) : undefined} /> : null}
+        </div>}
+        <div className={`ov-side${empty ? " is-empty" : ""}`}>
+          {empty && <section className="panel ov-card">
+            <div className="ov-card__head">
+              <h2 className="ov-card__title"><ServerIcon className="h-4 w-4" /> Sparks</h2>
+              {onAdd && <button type="button" className="ov-link" onClick={onAdd}><PlusIcon className="h-3.5 w-3.5" /> Add Spark</button>}
+            </div>
+            <div className="ov-placeholder">
+              <ServerIcon className="ov-placeholder__icon" />
+              <h3>{waiting ? "Waiting for Spark data" : "No Sparks yet"}</h3>
+              <p>{waiting ? "Your devices will appear once connected." : "Connect a DGX Spark or GPU host."}</p>
+            </div>
+          </section>}
+          {!empty && showFleetEnergy ? <FleetEnergyCard nodeCount={sparks.length} nodeNames={Object.fromEntries(sparks.map((s) => [s.id, s.name]))} onOpenDetails={onNavigate ? () => onNavigate(ENERGY_ID) : undefined} /> : null}
+          {!empty && showLlmTokenTotals ? <FleetTokenTotals onOpenDetails={onNavigate ? () => onNavigate(TOKENS_ID) : undefined} /> : null}
           <section className="panel ov-card" aria-label="Recent activity">
-            <ActivityFeed limit={6} onSelectSpark={onSelectSpark} onViewAll={onNavigate ? () => onNavigate(ACTIVITY_ID) : undefined} />
+            <ActivityFeed overview limit={6} onSelectSpark={onSelectSpark} onViewAll={onNavigate ? () => onNavigate(ACTIVITY_ID) : undefined} />
           </section>
         </div>
       </div>

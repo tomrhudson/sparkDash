@@ -39,6 +39,14 @@ describe("activity formatting", () => {
 });
 
 describe("ActivityFeed", () => {
+  it("does not claim the activity feed is live on a failed poll", async () => {
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+    const { container } = render(<ActivityFeed />);
+    await flush();
+    expect(container.textContent).toContain("Couldn't load activity");
+    expect(container.textContent).not.toContain("live");
+  });
+
   it("shows the empty state", async () => {
     fetchMock.mockResolvedValue([]);
     const { container } = render(<ActivityFeed />);

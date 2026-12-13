@@ -169,6 +169,7 @@ function DashboardApp() {
     setActiveId,
     activeSpark: liveActive,
     connected,
+    reconnect,
     lastValidSnapshotAt,
     snapshotError,
     refreshInterval,
@@ -244,6 +245,8 @@ function DashboardApp() {
 
 
   const isOverview = activeId === OVERVIEW_ID;
+  const waiting = lastValidSnapshotAt == null;
+  const live = connected && !telemetryStale && !snapshotError;
   const onPage = isPageId(activeId);
   const benchType = benchTypeOf(activeId);
   const hideWorkers = settings?.hideWorkers ?? false;
@@ -284,32 +287,30 @@ function DashboardApp() {
     if (sparks.length > 0) setFallbackSparks([]);
   }, [sparks]);
 
-  // Fetch global settings on mount, and again when a new access token is
-  // saved (the first load may have been refused for the missing token).
+  // Retry configuration after a backend outage, independently of action errors.
+  const [settingsError, setSettingsError] = useState<string | null>(null);
   useEffect(() => {
-    const load = (afterTokenChange: boolean) =>
+    let cancelled = false;
+    const load = () => {
       fetchSettings()
         .then((s) => {
+          if (cancelled) return;
           setSettings(s);
-          if (afterTokenChange) setActionError(null);
+          setSettingsError(null);
         })
-        .catch((err) =>
-          setActionError(
+        .catch((err) => {
+          if (!cancelled) setSettingsError(
             `Could not load settings: ${err instanceof Error ? err.message : String(err)}. Reload to retry.`
-          )
-        );
-    void load(false);
-    return onTokenChange((token) => {
-      if (token) void load(true);
-    });
-  }, []);
-
-  // Auth posture once on load — drives the "Open access" header warning.
-  useEffect(() => {
-    fetchHealth()
-      .then((h) => setAuthMode(h.authMode))
-      .catch(() => setAuthMode(null));
-  }, []);
+          );
+        });
+      fetchHealth()
+        .then((h) => { if (!cancelled) setAuthMode(h.authMode); })
+        .catch(() => { if (!cancelled) setAuthMode(null); });
+    };
+    load();
+    const off = onTokenChange((token) => { if (token) load(); });
+    return () => { cancelled = true; off(); };
+  }, [connected]);
 
   const handleSettingsSaved = useCallback((s: Settings) => {
     setSettings(s);
@@ -495,7 +496,7 @@ function DashboardApp() {
           onOpenSearch={() => setShowPalette(true)}
           benchType={benchType}
           onSelectBench={(type) => navigate(benchId(type))}
-          connected={connected}
+          connected={live}
           refreshInterval={refreshInterval}
           authMode={authMode}
         />
@@ -530,15 +531,18 @@ function DashboardApp() {
             <ThemeSwitch />
           </header>
           <div className={`app-content${activeId === SHOWCASE_ID ? " app-content--wide" : ""}`}>
-            <ConnectionBanner
+            {(!isOverview || !waiting || snapshotError) && <ConnectionBanner
               connected={connected}
               lastValidSnapshotAt={lastValidSnapshotAt}
               snapshotError={snapshotError}
               now={telemetryNow}
               stale={telemetryStale}
-            />
+            />}
+            {(!isOverview || !waiting) && (
+              <ErrorBanner message={settingsError} onDismiss={() => setSettingsError(null)} />
+            )}
             <ErrorBanner message={actionError} onDismiss={() => setActionError(null)} />
-            <main key={chartTimeZone} className={telemetryStale || !connected ? "telemetry-stale" : undefined}>
+            <main key={chartTimeZone} className={!live && !isOverview ? "telemetry-stale" : undefined}>
               {activeId === TOKENS_ID ? (
                 <TokensPage sparks={displaySparks} onSelectSpark={navigate} />
               ) : activeId === ENERGY_ID ? (
@@ -551,6 +555,10 @@ function DashboardApp() {
                 <BenchPage type={benchType} sparks={displaySparks} benchShareImage={settings?.benchShareImage ?? false} />
               ) : isOverview ? (
                 <OverviewPage
+                  connection={waiting ? "waiting" : live ? "live" : "stale"}
+                  onRetry={reconnect}
+                  onAdd={() => setShowAdd(true)}
+                  onSettings={() => setShowSettings(true)}
                   sparks={displaySparks}
                   hideOffline={settings?.autoHideOffline ?? false}
                   hideWorkers={hideWorkers}
