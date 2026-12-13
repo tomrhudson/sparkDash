@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SparkSnapshot } from "../../api/types";
 import { fetchLlmTokenTotals } from "../../api/llmTokenClient";
 import { formatTokensCompact } from "../../shared/tokenFormat";
+import { MetricArt, type MetricKind } from "./MetricArt";
 import { TrendLine } from "../ui/TrendLine";
 import { aggregateModelTotals } from "./FleetTokenTotals";
 import { computeFleetTotals, pushRolling } from "./fleetStats";
@@ -21,6 +22,7 @@ export function _resetFleetKpiTrends(): void {
 }
 
 function Kpi({
+  kind,
   label,
   value,
   unit,
@@ -29,6 +31,7 @@ function Kpi({
   color,
   foot,
 }: {
+  kind: MetricKind;
   label: string;
   value: string;
   unit: string;
@@ -39,6 +42,7 @@ function Kpi({
 }) {
   return (
     <div className="panel ov-kpi">
+      <MetricArt kind={kind} />
       <div className="ov-kpi__row">
         <span className="eyebrow">{label}</span>
         {right}
@@ -47,7 +51,7 @@ function Kpi({
         {value}
         <small>{unit}</small>
       </div>
-      {trend ? <TrendLine data={trend} height={34} color={color} min={0} /> : <div className="ov-kpi__foot">{foot}</div>}
+      {trend ? <TrendLine className="ov-trend" data={trend} height={24} color={color} min={0} /> : <div className="ov-kpi__foot">{foot}</div>}
     </div>
   );
 }
@@ -56,6 +60,7 @@ function Kpi({
 export function FleetKpis({
   sparks,
   snapshotKey = sparks,
+  waiting = false,
 }: {
   sparks: SparkSnapshot[];
   /**
@@ -63,6 +68,7 @@ export function FleetKpis({
    * (a snapshot arrived), not when `sparks` is merely re-filtered by the search box.
    */
   snapshotKey?: unknown;
+  waiting?: boolean;
 }) {
   const totals = useMemo(() => computeFleetTotals(sparks), [sparks]);
   const totalsRef = useRef(totals);
@@ -72,6 +78,7 @@ export function FleetKpis({
 
   useEffect(() => {
     const t = totalsRef.current;
+    if (!t.total || waiting) return;
     setTrends((prev) => {
       const next = {
         decode: pushRolling(prev.decode, t.decodeTps),
@@ -81,9 +88,10 @@ export function FleetKpis({
       persisted = next;
       return next;
     });
-  }, [snapshotKey]);
+  }, [snapshotKey, waiting]);
 
   useEffect(() => {
+    if (waiting || !totals.total) return;
     let cancelled = false;
     const load = () =>
       fetchLlmTokenTotals("today")
@@ -101,8 +109,9 @@ export function FleetKpis({
       cancelled = true;
       window.clearInterval(t);
     };
-  }, []);
+  }, [waiting, totals.total]);
 
+  const available = !waiting && totals.total > 0;
   const memGb = totals.memUsedMb / 1024;
   const memPct = totals.memTotalMb > 0 ? Math.round((totals.memUsedMb / totals.memTotalMb) * 100) : null;
   const tokensCompact = tokens ? formatTokensCompact(tokens.completion).match(/^([\d.,]+)\s*(.*)$/) : null;
@@ -110,29 +119,33 @@ export function FleetKpis({
   return (
     <div className="ov-kpis">
       <Kpi
+        kind="decode"
         label="Fleet decode"
-        value={totals.decodeTps.toFixed(1)}
+        value={available ? totals.decodeTps.toFixed(1) : "—"}
         unit="tok/s"
-                trend={trends.decode}
+        trend={available ? trends.decode : undefined}
         color="var(--color-accent)"
       />
       <Kpi
+        kind="power"
         label="Fleet power"
-        value={totals.powerW.toFixed(0)}
+        value={available ? totals.powerW.toFixed(0) : "—"}
         unit="W"
-                trend={trends.power}
-        color="var(--color-violet)"
+        trend={available ? trends.power : undefined}
+        color="var(--color-chart-alt)"
       />
       <Kpi
+        kind="memory"
         label="Memory in use"
-        value={memGb.toFixed(0)}
+        value={available ? memGb.toFixed(0) : "—"}
         unit="GB"
         right={memPct != null ? <span className="ov-delta mono">{memPct}%</span> : undefined}
-        trend={trends.mem}
+        trend={available ? trends.mem : undefined}
         color="var(--color-info)"
       />
-      {tokens && tokensCompact ? (
+      {available && tokens && tokensCompact ? (
         <Kpi
+          kind="tokens"
           label="Tokens today"
           value={tokensCompact[1]}
           unit={tokensCompact[2] || "tok"}
@@ -141,10 +154,11 @@ export function FleetKpis({
         />
       ) : (
         <Kpi
+          kind="units"
           label="Online"
-          value={String(totals.online)}
-          unit={`/ ${totals.total} units`}
-          foot={totals.online === totals.total ? "all units reachable" : `${totals.total - totals.online} offline`}
+          value={waiting ? "—" : String(totals.online)}
+          unit={waiting ? "units" : `/ ${totals.total} units`}
+          foot={!available ? null : totals.online === totals.total ? "all units reachable" : `${totals.total - totals.online} offline`}
           color="var(--color-success)"
         />
       )}

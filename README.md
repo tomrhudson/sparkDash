@@ -17,7 +17,11 @@ sparkDash is a real-time web dashboard for one or more **NVIDIA DGX Spark (GB10)
 
 It also supports **non-Spark units**: any Linux machine with an NVIDIA GPU (e.g. a workstation with a dedicated RTX/L-series card) can be added as a **dedicated GPU host** and monitored the same way via SSH and `nvidia-smi`. For these units the dashboard correctly separates **RAM** (system memory) from **VRAM** (discrete GPU memory).
 
-<img src="./.github/screenshot.png" alt="sparkDash Overview page with multiple DGX Spark units, GPU metrics, and LLM status">
+<img src="./.github/screenshot.png" alt="Fleet overview showing two simulated Sparks, GPU metrics and LLM status">
+
+The screenshot uses simulated telemetry. **Fleet overview** keeps totals for the entire fleet as you filter device cards. Before the first snapshot, dashes mark unavailable readings. If the stream drops, the dashboard labels the last readings as stale and offers **Retry connection**.
+
+Use **Pause animation** on the processor graphic to stop the motion. The browser remembers this choice. The graphic also respects the system’s reduced-motion setting and stops animating when it scrolls out of view.
 
 ### LLM Prompt Showcase
 
@@ -462,7 +466,7 @@ membership so the persisted series has one stable node set.
 
 ### Global settings (UI or API)
 
-Gear icon in the header, or `GET`/`PUT` `/api/settings`:
+Open **Settings** in the sidebar or mobile navigation. The API supports `GET` and `PUT` at `/api/settings`.
 
 | Setting | Default | Description |
 |---------|---------|-------------|
@@ -518,13 +522,13 @@ For compatibility, `SSH_CONTROL_PERSIST` is accepted as a seconds-based fallback
 
 ### Adding a unit
 
-1. Open the **+** tab.
+1. Choose **Add Spark** on Fleet overview or the **+** next to Sparks in the sidebar.
 2. Choose **Unit type**:
    - **NVIDIA DGX Spark** — the default; hardware summary shows DGX Spark specs and the CX7 IP field is available.
    - **Dedicated GPU host** — any Linux machine with an NVIDIA GPU. It is monitored exactly like a Spark (SSH + `nvidia-smi`) but is **not** reported as a DGX Spark: the header shows a detected hardware summary (GPU model, CPU, RAM) instead of fixed GB10 specs, and the page shows separate **RAM** and **VRAM** panels (VRAM from `nvidia-smi`, RAM from system memory). On the unit page, RAM → Network → Storage stack in the right column with GPU filling the left column. A host with **more than one GPU** needs nothing extra: every card `nvidia-smi` lists is collected, the header names them all, the GPU panel shows a block per card, and `metrics.gpu` stays the aggregate (hottest / busiest card, summed power and VRAM) with the per-card detail under `gpu.gpus[]`.
 3. Set **Name** and choose whether this is **This host**. Local units do not require a LAN IP or SSH; their optional LAN IP enables browser links. On a dedicated GPU host it also directs Wake-on-LAN. Remote units require a LAN IP/host, SSH user, and key or password. Key auth in Docker needs a key mounted into the container (see Quick start).
 4. **Test** shows pass/fail/skipped for host collectors/SSH and each enabled service (LLM, ComfyUI, Hermes Agent, Tailnet). Every enabled capability must pass; disable an unavailable optional service before saving if it should not be monitored.
-5. Save — a tab appears and metrics start streaming.
+5. Save the unit. It appears under **Sparks** as metrics start streaming.
 
 ### Power controls (shutdown / Wake-on-LAN)
 
@@ -559,12 +563,12 @@ For compatibility, `SSH_CONTROL_PERSIST` is accepted as a seconds-based fallback
 
 ### Themes
 
-Header theme control cycles:
+Use the theme button in the sidebar or mobile header to cycle through the four themes.
 
 | Theme | Notes |
 |-------|--------|
-| **Dark** (default) | Neutral grays, true black base, muted amber accent |
-| **Light** | Warm paper whites |
+| **Dark** (default) | Deep navy surfaces with violet accents |
+| **Light** | White panels on a gray background |
 | **White** | Cool neutral whites |
 | **OLED** | True black for OLED panels |
 

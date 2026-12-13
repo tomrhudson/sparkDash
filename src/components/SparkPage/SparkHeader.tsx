@@ -1,3 +1,4 @@
+import { DeviceArt } from "../ui/DeviceArt";
 import type { SparkSnapshot } from "../../api/types";
 import { resolveSparkRole } from "../../api/sparkRole";
 import { backendLabel } from "../../shared/llmBackends.js";
@@ -49,6 +50,7 @@ export function SparkHeader({ spark, onEdit }: SparkHeaderProps) {
     <header className={`sp-header ${online ? "" : "is-offline"}`}>
       <div className="sp-header__id">
         <div className="sp-header__title">
+          <DeviceArt host={spark.kind === "host"} online={online} />
           <span
             className={`sdot ${online ? "" : "sdot--bad"}`}
             title={online ? "Online" : spark.offlineReason ? `Offline — ${spark.offlineReason}` : "Offline"}

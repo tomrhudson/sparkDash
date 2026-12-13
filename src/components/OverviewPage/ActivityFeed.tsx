@@ -1,9 +1,11 @@
+import { ActivityIcon, ChevronRightIcon } from "../ui/icons";
 import { AppLink } from "../ui/AppLink";
 import { ACTIVITY_ID, idToPath } from "../../constants";
 import { useActivityEvents } from "../../hooks/useActivityEvents";
 import { formatRelativeTime, severityDotClass, splitMessage } from "./activityFormat";
 
 interface ActivityFeedProps {
+  overview?: boolean;
   limit?: number;
   sparkId?: string;
   onSelectSpark?: (sparkId: string) => void;
@@ -12,22 +14,33 @@ interface ActivityFeedProps {
 }
 
 /** Compact fleet timeline. Renders card contents only (no outer chrome). */
-export function ActivityFeed({ limit = 8, sparkId, onSelectSpark, onViewAll }: ActivityFeedProps) {
+export function ActivityFeed({ overview, limit = 8, sparkId, onSelectSpark, onViewAll }: ActivityFeedProps) {
   const { events, loading, error } = useActivityEvents({ sparkId });
   const now = Date.now();
   const shown = events.slice(0, limit);
 
   return (
     <section className="activity-feed" aria-label="Recent activity">
-      <header className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-text-strong">Recent activity</h3>
-        <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted">
-          <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
-          live
-        </span>
+      <header className="ov-card__head mb-2 flex items-center justify-between gap-2">
+        <h3 className="ov-card__title text-sm font-semibold text-text-strong">
+          {overview && <ActivityIcon className="h-4 w-4" />} Recent activity
+        </h3>
+        {onViewAll ? (
+          <AppLink href={idToPath(ACTIVITY_ID)} className="ov-link" onNavigate={onViewAll}>
+            View all <ChevronRightIcon className="h-3.5 w-3.5" />
+          </AppLink>
+        ) : !error && !loading && (
+          <span className="tag tag--good">live</span>
+        )}
       </header>
-
-      {loading && shown.length === 0 ? (
+      {error && shown.length > 0 && <p className="text-xs text-warning">Activity updates paused.</p>}
+      {overview && !shown.length ? (
+        <div className="ov-placeholder">
+          <ActivityIcon className="ov-placeholder__icon" />
+          <h3>{loading ? "Loading activity…" : error ? "Activity unavailable" : "No activity yet"}</h3>
+          <p>{error ? "Checking for updates automatically." : "Fleet events and benchmarks will appear here."}</p>
+        </div>
+      ) : loading && shown.length === 0 ? (
         <p className="py-2 text-xs text-muted">Loading…</p>
       ) : shown.length === 0 ? (
         <p className="py-2 text-xs text-muted">
@@ -74,11 +87,6 @@ export function ActivityFeed({ limit = 8, sparkId, onSelectSpark, onViewAll }: A
           })}
         </ul>
       )}
-      {onViewAll ? (
-        <AppLink href={idToPath(ACTIVITY_ID)} className="btn btn--sm btn--ghost mt-2" onNavigate={onViewAll}>
-          View all activity
-        </AppLink>
-      ) : null}
     </section>
   );
 }

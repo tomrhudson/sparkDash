@@ -2,7 +2,7 @@
 
 /* ─── Design tokens ─────────────────────────────────────── */
 /* Four themes share one token set. Dark is the default (set on <html>).
-   Amber stays the brand accent. Semantic colors (success / warning / danger)
+   Violet is the brand accent. Semantic colors (success / warning / danger)
    are distinct hues from the accent so state never reads as "brand". */
 :root,
 [data-theme="light"] {
@@ -17,19 +17,20 @@
   --color-muted: #5a6370;
   --color-muted-strong: #3b424d;
   --color-faint: #8b93a0;
-  --color-accent: #e8a21c;
-  --color-accent-hover: #d4920e;
-  --color-accent-soft: rgba(232, 162, 28, 0.16);
-  --color-accent-text: #8c5a00;
-  --color-on-accent: #1c1404; /* text on accent/warning fills: amber needs dark text */
+  --color-accent: #6944de;
+  --color-accent-hover: #5333bb;
+  --color-accent-soft: rgba(105, 68, 222, 0.16);
+  --color-accent-text: #5933bf;
+  --color-on-accent: #fff;
   --color-danger: #cf3038;
   --color-warning: #c85a10;
   --color-success: #12915f;
   --color-info: #2a6fdb;
   --color-violet: #7a4fd8;
+  --color-chart-alt: #ae6000;
   --color-grid: rgba(15, 23, 42, 0.07);
   /* Memory categories on the VRAM breakdown bar. Hues, not severity: they
-     stay clear of the amber accent/warning, the red danger and the green
+     stay clear of the brand accent, the red danger and the green
      success, and each holds >= 3.4:1 against the card in every theme. */
   --color-mem-engine: #0891b2;
   --color-mem-system: #6d28d9;
@@ -56,7 +57,7 @@
   --term-ctl-hover: rgba(15, 23, 42, 0.4);
   --term-track: rgba(15, 23, 42, 0.08);
   --term-info: #2a6fdb;
-  --term-accent: #8c5a00;
+  --term-accent: #5933bf;
   --term-danger: #cf3038;
 
   --body-gradient: var(--color-base);
@@ -64,27 +65,28 @@
 }
 
 [data-theme="dark"] {
-  --color-base: #0a0c0f;
-  --color-surface: #12151a;
-  --color-surface-elevated: #181c22;
-  --color-surface-hover: #1f242b;
-  --color-border: #232830;
-  --color-border-strong: #343b46;
+  --color-base: #090a10;
+  --color-surface: #12131d;
+  --color-surface-elevated: #191b29;
+  --color-surface-hover: #222436;
+  --color-border: #272938;
+  --color-border-strong: #393b51;
   --color-text: #e9ecf0;
   --color-text-strong: #ffffff;
-  --color-muted: #8a919c;
-  --color-muted-strong: #b3b9c2;
-  --color-faint: #5b626d;
-  --color-accent: #f0b03a;
-  --color-accent-hover: #f6c05a;
-  --color-accent-soft: rgba(240, 176, 58, 0.14);
-  --color-accent-text: #f4b942;
-  --color-on-accent: #1c1404;
+  --color-muted: #989cb2;
+  --color-muted-strong: #c0c3d5;
+  --color-faint: #8186a0;
+  --color-accent: #ad98ff;
+  --color-accent-hover: #c7b8ff;
+  --color-accent-soft: rgba(154, 122, 251, 0.14);
+  --color-accent-text: #b4a1ff;
+  --color-on-accent: #15102c;
   --color-danger: #ff5d62;
   --color-warning: #ff914d;
   --color-success: #3fd08f;
   --color-info: #6ea8ff;
   --color-violet: #b690ff;
+  --color-chart-alt: #f2b568;
   --color-grid: rgba(255, 255, 255, 0.045);
   --color-mem-engine: #3fd0e4;
   --color-mem-system: #8f6ff0;
@@ -111,7 +113,7 @@
   --term-ctl-hover: rgba(255, 255, 255, 0.3);
   --term-track: rgba(255, 255, 255, 0.08);
   --term-info: #7fb4ff;
-  --term-accent: #f4b942;
+  --term-accent: #b4a1ff;
   --term-danger: #ff7a7e;
 
   --body-gradient: var(--color-base);
@@ -131,16 +133,17 @@
   --color-muted: #5c6470;
   --color-muted-strong: #3c424c;
   --color-faint: #8e95a1;
-  --color-accent: #e8a21c;
-  --color-accent-hover: #d4920e;
-  --color-accent-soft: rgba(232, 162, 28, 0.15);
-  --color-accent-text: #8c5a00;
-  --color-on-accent: #1c1404;
+  --color-accent: #6944de;
+  --color-accent-hover: #5333bb;
+  --color-accent-soft: rgba(105, 68, 222, 0.15);
+  --color-accent-text: #5933bf;
+  --color-on-accent: #fff;
   --color-danger: #cf3038;
   --color-warning: #c85a10;
   --color-success: #12915f;
   --color-info: #2a6fdb;
   --color-violet: #7a4fd8;
+  --color-chart-alt: #ae6000;
   --color-grid: rgba(15, 23, 42, 0.05);
   --color-mem-engine: #0891b2;
   --color-mem-system: #6d28d9;
@@ -167,7 +170,7 @@
   --term-ctl-hover: rgba(15, 23, 42, 0.4);
   --term-track: rgba(15, 23, 42, 0.08);
   --term-info: #2a6fdb;
-  --term-accent: #8c5a00;
+  --term-accent: #5933bf;
   --term-danger: #cf3038;
 
   --body-gradient: var(--color-base);
@@ -185,18 +188,19 @@
   --color-text: #e9ecf0;
   --color-text-strong: #ffffff;
   --color-muted: #858c97;
-  --color-muted-strong: #b3b9c2;
+  --color-muted-strong: #c0c3d5;
   --color-faint: #555b65;
-  --color-accent: #f0b03a;
-  --color-accent-hover: #f6c05a;
-  --color-accent-soft: rgba(240, 176, 58, 0.14);
-  --color-accent-text: #f4b942;
-  --color-on-accent: #1c1404;
+  --color-accent: #ad98ff;
+  --color-accent-hover: #c7b8ff;
+  --color-accent-soft: rgba(154, 122, 251, 0.14);
+  --color-accent-text: #b4a1ff;
+  --color-on-accent: #15102c;
   --color-danger: #ff5d62;
   --color-warning: #ff914d;
   --color-success: #3fd08f;
   --color-info: #6ea8ff;
   --color-violet: #b690ff;
+  --color-chart-alt: #f2b568;
   --color-grid: rgba(255, 255, 255, 0.045);
   --color-mem-engine: #3fd0e4;
   --color-mem-system: #8f6ff0;
@@ -223,7 +227,7 @@
   --term-ctl-hover: rgba(255, 255, 255, 0.3);
   --term-track: rgba(255, 255, 255, 0.08);
   --term-info: #7fb4ff;
-  --term-accent: #f4b942;
+  --term-accent: #b4a1ff;
   --term-danger: #ff7a7e;
 
   --body-gradient: var(--color-base);
@@ -237,7 +241,7 @@
 :root,
 [data-density="compact"] {
   --density-root-font: 112%;
-  --density-shell-pad: 20px;
+  --density-shell-pad: clamp(22px, 2.4vw, 40px);
   --density-header-gap: 16px;
   --density-page-gap: 10px;
   --density-panel-pad: 13px;

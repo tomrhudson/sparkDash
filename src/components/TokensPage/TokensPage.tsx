@@ -45,9 +45,9 @@ const GROUPS: { key: GroupBy; label: string }[] = [
 const TYPE_COLORS: Record<string, string> = {
   generated: "var(--color-accent)",
   cached: "var(--color-info)",
-  computed: "var(--color-violet)",
+  computed: "var(--color-chart-alt)",
 };
-const GROUP_COLORS = ["var(--color-accent)", "var(--color-info)", "var(--color-violet)", "var(--color-success)", "var(--color-warning)"];
+const GROUP_COLORS = ["var(--color-accent)", "var(--color-info)", "var(--color-chart-alt)", "var(--color-success)", "var(--color-warning)"];
 
 interface Loaded {
   history: TokenHistory;

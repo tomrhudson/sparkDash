@@ -34,7 +34,7 @@ class MockSocket {
 function Probe() {
   const snapshot = useSnapshot();
   return (
-    <pre data-testid="probe">
+    <pre data-testid="probe" onClick={snapshot.reconnect}>
       {JSON.stringify({
         connected: snapshot.connected,
         error: snapshot.snapshotError,
@@ -102,6 +102,19 @@ describe("useSnapshot connection lifecycle", () => {
     await flush();
     expect(readProbe()).toMatchObject({ connected: true, error: null });
     expect(readProbe().last).toBeGreaterThanOrEqual(50_000);
+  });
+
+  it("a manual retry replaces the pending automatic retry and waits for a valid snapshot", () => {
+    render(<Probe />);
+    act(() => MockSocket.instances[0].emit({ type: "snapshot", sparks: [makeSpark("alpha")] }));
+    act(() => MockSocket.instances[0].close());
+    act(() => document.querySelector<HTMLElement>("[data-testid=probe]")!.click());
+    expect(MockSocket.instances).toHaveLength(2);
+    expect(readProbe()).toMatchObject({ connected: false, count: 1 });
+    act(() => vi.advanceTimersByTime(2500));
+    expect(MockSocket.instances).toHaveLength(2);
+    act(() => MockSocket.instances[1].emit({ type: "snapshot", sparks: [] }));
+    expect(readProbe()).toMatchObject({ connected: true, count: 0 });
   });
 
   it("reconnects with the new ?token= as soon as a token is saved", async () => {

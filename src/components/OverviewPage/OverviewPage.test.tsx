@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { act } from "react";
+import { makeSpark } from "../../testing/fixtures";
+import { describe, expect, it, vi } from "vitest";
 import { OverviewPage } from "./OverviewPage";
 import { render } from "../../testing/render";
 import type { SparkSnapshot } from "../../api/types";
@@ -68,5 +70,63 @@ describe("Overview card", () => {
     // The engine name rides in the model row's tooltip.
     expect(container.querySelector('[title*="SGLang"]')).not.toBeNull();
     expect(container.innerHTML).not.toContain("sgLang");
+  });
+});
+
+describe("Fleet overview states", () => {
+  it("distinguishes waiting for the first snapshot from a confirmed empty fleet", () => {
+    const onRetry = vi.fn();
+    const onAdd = vi.fn();
+    const { container, root } = render(<OverviewPage sparks={[]} connection="waiting" onRetry={onRetry} />);
+    expect(container.textContent).toContain("Waiting for telemetry");
+    expect(container.textContent).not.toContain("No Sparks registered");
+    expect(container.querySelectorAll(".ov-kpi .big-num")).toHaveLength(4);
+    for (const value of container.querySelectorAll(".ov-kpi .big-num")) {
+      expect(value.textContent).toContain("—");
+    }
+    act(() => container.querySelector<HTMLButtonElement>(".ov-intro button")!.click());
+    expect(onRetry).toHaveBeenCalledOnce();
+    act(() => root.render(<OverviewPage sparks={[]} onAdd={onAdd} />));
+    expect(container.textContent).toContain("No Sparks registered");
+    act(() => container.querySelector<HTMLButtonElement>(".ov-intro button")!.click());
+    expect(onAdd).toHaveBeenCalledOnce();
+  });
+
+  it("keeps fleet totals independent of card filters and includes LLM alerts in Issues", () => {
+    const healthy = makeSpark("one");
+    const issue = makeSpark("two");
+    issue.metrics.llm[0].available = false;
+    const { container } = render(<OverviewPage sparks={[healthy, issue]} showOverviewSearch />);
+    const select = container.querySelector<HTMLSelectElement>(".ov-input--select")!;
+    act(() => {
+      select.value = "issues";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(container.querySelectorAll(".ov-sc")).toHaveLength(1);
+    expect(container.querySelector(".ov-sc__name")?.textContent).toContain("two");
+    expect(container.querySelector(".ov-intro h2")?.textContent).toContain("2 of 2");
+    expect(container.querySelector(".ov-kpis")?.textContent).toContain("100W");
+  });
+
+  it("lets the explicit Offline filter reveal devices hidden by auto-hide", () => {
+    const { container } = render(<OverviewPage sparks={[makeSpark("lost", false)]} hideOffline showOverviewSearch />);
+    const select = container.querySelector<HTMLSelectElement>(".ov-input--select")!;
+    expect(container.querySelector(".ov-sc")).toBeNull();
+    act(() => {
+      select.value = "offline";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(container.querySelector(".ov-sc__name")?.textContent).toContain("lost");
+  });
+
+  it("remembers the pause control on the next visit", () => {
+    const { container, root } = render(<OverviewPage sparks={[]} />);
+    const pause = container.querySelector<HTMLButtonElement>('[aria-label="Pause animation"]')!;
+    act(() => pause.click());
+    act(() => root.render(null));
+    act(() => root.render(<OverviewPage sparks={[]} />));
+    expect(container.querySelector(".spark-core.is-paused")).not.toBeNull();
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Play animation"]')!.click());
+    expect(container.querySelector(".spark-core.is-paused")).toBeNull();
   });
 });

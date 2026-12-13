@@ -14,14 +14,14 @@ describe("FleetKpis trend samples", () => {
     const snap1 = [makeSpark("a"), makeSpark("b")];
     const { container, root } = render(<FleetKpis sparks={snap1} snapshotKey={snap1} />);
     // One sample so far: nothing to draw.
-    expect(container.querySelectorAll("svg").length).toBe(0);
+    expect(container.querySelectorAll(".ov-trend svg").length).toBe(0);
     // Same snapshot, new filtered array (typing in the search box): still one sample.
     act(() => root.render(<FleetKpis sparks={[snap1[0]]} snapshotKey={snap1} />));
     act(() => root.render(<FleetKpis sparks={[snap1[1]]} snapshotKey={snap1} />));
-    expect(container.querySelectorAll("svg").length).toBe(0);
+    expect(container.querySelectorAll(".ov-trend svg").length).toBe(0);
     // A new snapshot arrives: second sample, the trends draw.
     const snap2 = [makeSpark("a"), makeSpark("b")];
     act(() => root.render(<FleetKpis sparks={snap2} snapshotKey={snap2} />));
-    expect(container.querySelectorAll("svg").length).toBeGreaterThan(0);
+    expect(container.querySelectorAll(".ov-trend svg").length).toBeGreaterThan(0);
   });
 });

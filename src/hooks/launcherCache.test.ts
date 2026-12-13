@@ -35,6 +35,16 @@ describe("fetchLaunchersCached", () => {
     fetchLaunchers.mockReset();
   });
 
+  it("rejects incomplete model lists without overwriting the last usable response", async () => {
+    fetchLaunchers.mockResolvedValueOnce(res({ a: "running" }));
+    const cached = await fetchLaunchersCached("s1");
+    for (const invalid of [{}, { launchers: [null] }]) {
+      fetchLaunchers.mockResolvedValueOnce(invalid);
+      await expect(fetchLaunchersCached("s1", { force: true })).rejects.toThrow("invalid model launcher list");
+      expect(getCachedLaunchers("s1")).toBe(cached);
+    }
+  });
+
   it("shares one request between concurrent callers", async () => {
     fetchLaunchers.mockResolvedValue(res({ a: "running", b: "stopped" }));
     const [x, y] = await Promise.all([fetchLaunchersCached("s1"), fetchLaunchersCached("s1")]);

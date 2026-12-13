@@ -1,3 +1,4 @@
+import { DeviceArt } from "../ui/DeviceArt";
 import { memo, useState } from "react";
 import type { SparkSnapshot } from "../../api/types";
 import { resolveSparkRole } from "../../api/sparkRole";
@@ -215,6 +216,7 @@ function SparkCardImpl({
   return (
     <div className={`overview-card ov-sc ${online ? "" : "is-off"} ${hot && online ? "is-hot" : ""} ${online && worstSeverity(spark.health) ? `is-health-${worstSeverity(spark.health)}` : ""} ${onSelect ? "is-link" : ""}`}>
       <div className="ov-sc__head">
+        <DeviceArt host={spark.kind === "host"} online={online} />
         <i className={`sdot ${!online ? "sdot--off" : hot || worstSeverity(spark.health) ? "sdot--warn" : ""}`} aria-label={online ? "online" : "offline"} />
         <h3 className="ov-sc__name">
           {onSelect ? (
@@ -283,7 +285,7 @@ function SparkCardImpl({
                 label="GPU power"
                 caption={`${power?.draw ?? 0} / ${power?.limit ?? 0} W`}
                 pct={powerPct}
-                color="var(--color-violet)"
+                color="var(--color-chart-alt)"
               />
             </div>
           </div>

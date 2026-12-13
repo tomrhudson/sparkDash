@@ -1,0 +1,58 @@
+.spark-core {
+  position: absolute;
+  width: 55%;
+  inset: 0 0 0 auto;
+}
+.spark-core > svg {
+  position: absolute;
+  height: 100%;
+  width: auto;
+  max-width: none;
+  left: 50%;
+  transform: translateX(-50%);
+  mask-image: linear-gradient(90deg, transparent, black 25%, black 85%, transparent);
+}
+.core-chip {
+  transform: perspective(690px) var(--tilt, rotateY(0deg) rotateX(0deg));
+  transform-origin: center;
+  transition: transform .55s ease-out;
+}
+.core-glyph { filter: drop-shadow(0 0 6px #bd92ff) drop-shadow(0 0 12px #7451ff); }
+.core-current {
+  stroke-dasharray: 22 520;
+  stroke-linecap: round;
+  animation: core-flow 4s linear infinite;
+}
+.core-mid { animation: core-lift 4s ease-in-out infinite alternate; }
+.core-lid { animation: core-lift 2.6s ease-in-out infinite alternate; --lift: -11px; }
+.core-spark { animation: core-particle 4.6s ease-in-out infinite; }
+@keyframes core-flow { to { stroke-dashoffset: -542; } }
+@keyframes core-lift { from { transform: translateY(4px); } to { transform: translateY(var(--lift, -4px)); } }
+@keyframes core-particle {
+  0%, 100% { opacity: 0; }
+  50% { opacity: .96; }
+  100% { transform: translateY(-46px); }
+}
+.core-pause {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: #d1ceff;
+  background: #161635aa;
+  border: 1px solid #aaa1fa4d;
+  border-radius: 9px;
+}
+.core-pause:hover { color: white; border-color: #aaa1fa; }
+.spark-core:is(.is-paused, .is-offscreen) * { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .spark-core * { animation: none; transition: none; }
+  .spark-core .core-chip { transform: none; }
+  .core-pause { display: none; }
+}
+@media (max-width: 700px) {
+  .spark-core > svg { mask-image: linear-gradient(black 90%, transparent); }
+}

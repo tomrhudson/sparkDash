@@ -16,7 +16,7 @@ body {
 /* ─── App shell: fleet rail + main column ─────────────── */
 .app-shell {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: 234px minmax(0, 1fr);
   min-height: 100vh;
 }
 .app-side {
@@ -26,8 +26,8 @@ body {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 18px 12px 14px;
+  gap: 23px;
+  padding: 24px 12px 14px;
   overflow-y: auto;
   border-right: 1px solid var(--color-border);
   background: color-mix(in srgb, var(--color-surface) 55%, var(--color-base));
@@ -71,23 +71,22 @@ body {
   color: var(--color-text-strong);
   text-decoration: none;
   cursor: pointer;
-  font-size: 16px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-size: 21px;
+  font-weight: 670;
+  letter-spacing: -0.045em;
 }
 .brand__mark {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+  width: 33px;
+  height: 33px;
+  border-radius: 10px;
+  background: linear-gradient(140deg, #b29aff 5%, #8254fa 58%, #5335d3);
+  box-shadow: inset 0 1px 2px #f0eaff77, 0 3px 15px #6938fc40;
+  color: white;
 }
-.brand__dash {
-  font-weight: 450;
-  color: var(--color-muted);
-}
+.brand__mark svg { width: 21px; height: 21px; fill: currentColor; stroke-width: 1.2; }
+.brand__dash { color: var(--color-accent-text); }
 
 /* Rail navigation */
 .rail-label {
@@ -141,9 +140,9 @@ body {
   color: var(--color-text);
 }
 .rail-item.is-active {
-  background: var(--color-surface-hover);
-  color: var(--color-text-strong);
-  box-shadow: inset 2px 0 0 var(--color-accent);
+  background: linear-gradient(95deg, var(--color-accent-soft), color-mix(in srgb, var(--color-accent-soft) 52%, transparent));
+  color: var(--color-accent-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 16%, transparent);
 }
 .rail-item__name {
   min-width: 0;
@@ -162,8 +161,7 @@ body {
   color: var(--color-accent-text);
 }
 .rail-foot {
-  position: sticky;
-  bottom: -14px;
+  border-top: 1px solid var(--color-border);
   margin-top: auto;
   display: flex;
   flex-direction: column;
@@ -269,11 +267,6 @@ body {
 }
 .side-tools .icon-circle {
   flex: none;
-}
-/* The rail is a fixed 248px, so the shortcut hint is dropped: with larger text it would
-   force "Jump to…" and "Ctrl K" onto two lines. Ctrl K still opens the palette. */
-.side-tools .kbd {
-  display: none;
 }
 
 .kbd {
@@ -542,8 +535,7 @@ body {
     display: flex;
   }
   /* "Shut down all" moves into the Sparks sheet on phones. */
-  .btn.ov-shutdown,
-  .ov-btns .ov-batchmsg {
+  .btn.ov-shutdown {
     display: none;
   }
   .search-trigger {
@@ -838,8 +830,8 @@ body {
 
 /* ─── Benchmark pages ─── */
 .rail-item--compact {
-  padding-block: 6px;
-  font-size: 13px;
+  padding-block: 7px;
+  font-size: 13.5px;
 }
 .rail-list[hidden] {
   display: none;
@@ -927,7 +919,7 @@ body {
     transition: opacity 0.22s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
   }
   .app-side > * {
-    min-width: 224px;
+    min-width: 209px;
   }
   .side-strip {
     position: sticky;
@@ -1050,4 +1042,42 @@ a.rail-item {
   margin-top: 4px;
   font-size: 12.5px;
   opacity: 0.75;
+}
+
+
+.side-head .side-toggle {
+  color: var(--color-muted);
+  border: none;
+  background: transparent;
+  width: 28px;
+}
+.side-head .side-toggle:hover { background: var(--color-surface-hover); }
+.rail-item > svg { width: 17px; height: 17px; stroke-width: 1.8; }
+.rail-item:hover > svg { color: var(--color-accent-text); }
+.rail-label { padding-bottom: 9px; }
+.rail-list { gap: 3px; }
+.rail-item { gap: 12px; }
+.rail-conn { background: transparent; border: none; padding-block: 3px; }
+.app-side .search-trigger { background: var(--color-base); padding: 9px 10px; }
+.app-side .search-trigger .kbd { min-width: max-content; }
+.btn--primary { box-shadow: inset 0 1px 1px #ffffff30, 0 2px 12px #805aff17; }
+@media (prefers-reduced-motion: no-preference) {
+  .rail-item > svg { transition: transform .2s; }
+  .rail-item:hover > svg { transform: translateX(2px); }
+}
+@media (min-width: 901px) and (max-height: 820px) {
+  .app-side { gap: 15px; padding-top: 18px; }
+  .app-side .rail-list { gap: 1px; }
+  .app-side .rail-item { padding-block: 6px; }
+  .app-side .rail-label { padding-bottom: 5px; }
+  .rail-foot { gap: 5px; padding-bottom: 0; }
+}
+
+.device-art { width: 44px; height: 36px; flex: none; }
+.sp-header .device-art { width: 58px; height: 50px; }
+@media (prefers-reduced-motion: no-preference) {
+  .device-art { transition: transform .25s ease-out; }
+  :is(.ov-sc, .sp-header):is(:hover, :focus-within) .device-art {
+    transform: perspective(160px) rotateY(-16deg) translateY(-2px);
+  }
 }

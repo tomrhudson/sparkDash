@@ -81,7 +81,7 @@ export function GpuHistoryChart({
     if (!endAt) return [];
     return [
       { key: "usage", color: "var(--color-accent)", segs: seriesSegments(usage, windowMs, endAt) },
-      { key: "power", color: "var(--color-violet)", segs: seriesSegments(power, windowMs, endAt) },
+      { key: "power", color: "var(--color-chart-alt)", segs: seriesSegments(power, windowMs, endAt) },
       { key: "temp", color: "var(--color-info)", segs: seriesSegments(temp, windowMs, endAt) },
     ];
   }, [usage, temp, power, windowMs]);

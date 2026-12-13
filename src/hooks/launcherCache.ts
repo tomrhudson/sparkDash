@@ -62,6 +62,10 @@ export function fetchLaunchersCached(
   if (pending) return pending;
   const request = fetchLaunchers(sparkId, true)
     .then((res) => {
+      // Reject malformed responses before they reach either panel or replace a good list.
+      if (!Array.isArray(res?.launchers) || res.launchers.some((item) => typeof item?.id !== "string")) {
+        throw new Error("The server returned an invalid model launcher list.");
+      }
       const data: LauncherListResponse = {
         ...res,
         statuses: mergeStatuses(entries.get(sparkId)?.data.statuses, res.statuses),

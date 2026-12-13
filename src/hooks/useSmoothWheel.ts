@@ -50,7 +50,9 @@ export function useSmoothWheel(): void {
         return;
       }
       const diff = g.target - g.current;
-      if (Math.abs(diff) < 0.5) {
+      // Once easing advances by less than half a pixel, rounded scrollTop
+      // can stay unchanged forever. Snap the last few pixels and stop.
+      if (Math.abs(diff) * EASE < 0.5) {
         g.el.scrollTop = g.target;
         glides.delete(g.el);
         return;

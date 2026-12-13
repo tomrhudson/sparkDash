@@ -29,10 +29,10 @@ const THEME_STORAGE_KEY = "sparkdash-theme";
 
 /** Real swatches: background, text and accent mirror each theme's tokens. */
 const THEME_CHOICES: Array<{ id: ThemeId; label: string; bg: string; fg: string; accent: string }> = [
-  { id: "white", label: "White", bg: "#ffffff", fg: "#14181e", accent: "#e8a21c" },
-  { id: "light", label: "Light", bg: "#eaedf1", fg: "#12161c", accent: "#e8a21c" },
-  { id: "dark", label: "Dark", bg: "#12151a", fg: "#e9ecf0", accent: "#f0b03a" },
-  { id: "oled", label: "OLED", bg: "#000000", fg: "#e9ecf0", accent: "#f0b03a" },
+  { id: "white", label: "White", bg: "#ffffff", fg: "#14181e", accent: "#6944de" },
+  { id: "light", label: "Light", bg: "#eaedf1", fg: "#12161c", accent: "#6944de" },
+  { id: "dark", label: "Dark", bg: "#12131d", fg: "#e9ecf0", accent: "#ad98ff" },
+  { id: "oled", label: "OLED", bg: "#000000", fg: "#e9ecf0", accent: "#ad98ff" },
 ];
 
 function readTheme(): ThemeId {

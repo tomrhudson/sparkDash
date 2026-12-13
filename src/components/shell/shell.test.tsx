@@ -43,6 +43,18 @@ describe("CommandPalette", () => {
 });
 
 describe("AppSidebar", () => {
+  it("can collapse the benchmark list while viewing a benchmark", () => {
+    const { container } = render(
+      <AppSidebar sparks={[]} activeId={null} benchType="decode" onSelectBench={() => {}}
+        onSelect={() => {}} onAdd={() => {}} onOpenSettings={() => {}} onOpenSearch={() => {}} connected />
+    );
+    const toggle = container.querySelector<HTMLButtonElement>('[aria-controls="rail-benchmarks"]')!;
+    act(() => toggle.click());
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(container.querySelector("#rail-benchmarks")?.hasAttribute("hidden")).toBe(true);
+    act(() => toggle.click());
+  });
+
   it("lists every Spark, marks the active one and shows an off label for offline units", () => {
     const sparks = [makeSpark("a"), makeSpark("b", false)];
     const { container } = render(
