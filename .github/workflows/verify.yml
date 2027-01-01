@@ -1,0 +1,21 @@
+name: Verify sparkDash
+on:
+  push:
+    branches: [main, codex/metrics-history, codex/history-charts, codex/endpoint-insights, codex/health-signals, codex/alerting]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.24.0
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build

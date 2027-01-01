@@ -13,3 +13,6 @@ node_modules/
 config/ask/
 output/
 .playwright-cli/
+
+config/gpu-history-long.json*
+config/metrics-history.json*
