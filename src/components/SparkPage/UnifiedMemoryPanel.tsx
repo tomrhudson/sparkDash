@@ -4,6 +4,8 @@ import { Panel } from "../ui/Panel";
 import { Tag } from "../ui/Tag";
 import { MemoryIcon } from "../ui/icons";
 import { formatMb } from "../../shared/formatBytes";
+import { unifiedMemoryConflict } from "../../shared/vramBreakdown";
+import { MemoryConflictNotice } from "../ui/VramBreakdownBar";
 import { memoryBreakdown } from "./chartMath";
 import { GpuProcessTable } from "./GpuPanel";
 
@@ -21,7 +23,8 @@ interface UnifiedMemoryPanelProps {
  */
 export function UnifiedMemoryPanel({ um, gpu, llm, className }: UnifiedMemoryPanelProps) {
   const total = um?.total ?? 0;
-  const segments = useMemo(() => {
+  const conflict = unifiedMemoryConflict(um);
+  const breakdown = useMemo(() => {
     if (!um || um.total <= 0) return [];
     const engines = (llm ?? []).filter((l) => l.available);
     const kvBytes = engines.reduce((sum, l) => sum + (l.kvCacheMemoryBytes ?? 0), 0);
@@ -33,6 +36,7 @@ export function UnifiedMemoryPanel({ um, gpu, llm, className }: UnifiedMemoryPan
       hasModel: engines.length > 0 && um.gpuUsed > 0,
     });
   }, [um, llm]);
+  const segments = conflict ? breakdown.filter((s) => s.key !== "free") : breakdown;
 
   const used = um?.used ?? 0;
   const pct = um?.percentage ?? 0;
@@ -76,6 +80,7 @@ export function UnifiedMemoryPanel({ um, gpu, llm, className }: UnifiedMemoryPan
               </span>
             ))}
           </div>
+          {conflict && <MemoryConflictNotice conflict={conflict} />}
           <div className="sp-chips">
             {um && um.oomRisk !== "low" && (
               <Tag tone={um.oomRisk === "high" ? "bad" : "warn"}>

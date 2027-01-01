@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { formatMb } from "../../shared/formatBytes";
 import {
+  describeMemoryConflict,
   headroomTextClass,
   kvNearlyFull,
   legendItems,
   verdict,
+  type MemoryConflict,
   type VramBreakdown,
   type VramSegmentKey,
 } from "../../shared/vramBreakdown";
@@ -14,6 +16,18 @@ interface VramBreakdownBarProps {
   breakdown: VramBreakdown;
   /** One-line legend under the bar (GPU panel). The tooltip carries it either way. */
   showLegend?: boolean;
+}
+
+/** For memory views without the detailed bar's focusable tooltip. */
+export function MemoryConflictNotice({ conflict }: { conflict: MemoryConflict }) {
+  return (
+    <div className="text-xs">
+      <span className={headroomTextClass(conflict.tone)} data-headroom={conflict.tone}>
+        Headroom uncertain
+      </span>{" "}
+      <span className="text-muted">{describeMemoryConflict(conflict)}</span>
+    </div>
+  );
 }
 
 const pct = (mb: number, total: number) =>
@@ -142,7 +156,7 @@ export function VramBreakdownBar({ label, breakdown: b, showLegend = false }: Vr
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-xs text-muted">{label}</span>
         <span className={`font-tabular text-sm ${headroomTextClass(b.tone)}`} data-headroom={b.tone}>
-          {formatMb(b.freeMB)} free
+          {b.freeMB == null ? "Headroom uncertain" : `${formatMb(b.freeMB)} free`}
         </span>
       </div>
       <div className="flex h-1.5 gap-px overflow-hidden rounded-full bg-border">
@@ -201,7 +215,7 @@ export function VramBreakdownBar({ label, breakdown: b, showLegend = false }: Vr
         ) : (
           <TipRow swatch="gpu" label="GPU" value={formatMb(b.otherMB)} />
         )}
-        <TipRow label="Free" value={formatMb(b.freeMB)} valueClass={headroomTextClass(b.tone)} />
+        {b.freeMB != null && <TipRow label="Free" value={formatMb(b.freeMB)} valueClass={headroomTextClass(b.tone)} />}
         <div
           className={`mt-1 border-t border-border pt-1 ${
             b.tone === "ok" ? (kvFull ? "text-warning" : "text-muted") : headroomTextClass(b.tone)

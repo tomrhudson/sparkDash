@@ -219,7 +219,7 @@ export interface GpuMetrics {
     used: number;
     total: number;
     percentage: number;
-    /** MemAvailable in MB — the real free memory in the shared pool. */
+    /** Linux MemAvailable estimate on a Spark, free VRAM on a discrete GPU (MB). */
     available: number;
   };
   /** Top GPU processes by VRAM usage (sorted descending, max 5). */

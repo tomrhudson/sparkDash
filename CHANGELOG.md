@@ -9,6 +9,9 @@ Format: version sections are listed newest first.
 
 ## [Unreleased]
 
+### Fixed
+- **Unified memory headroom.** When Linux availability and reported usage disagree, Overview and Spark detail show **Headroom uncertain** and explain both figures. The warning turns red when either figure falls below 4 GB.
+
 ---
 
 ## [2.32.0] — 2026-10-10
