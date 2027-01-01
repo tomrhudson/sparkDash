@@ -1,3 +1,4 @@
+import { createAlertsRuntime, registerAlertRoutes } from "./alerts/runtime.js";
 import { registerAsk } from "./ask/routes.js";
 import express from "express";
 import { createServer } from "http";
@@ -473,6 +474,13 @@ app.get("/api/auth/status", createHostGuardMiddleware(), (req, res) => {
 app.use(createAuthMiddleware());
 // Dashboard clients send plain JSON. Never decompress request bodies.
 app.use(express.json({ inflate: false }));
+
+const alertsRuntime = createAlertsRuntime({
+  filePath: process.env.ALERTS_JSON_PATH || path.join(ROOT, "config", "alerts.json"),
+  isEnabled: () => process.env.SPARKDASH_ALERTS === "1",
+  recordEvent,
+});
+registerAlertRoutes(app, alertsRuntime);
 let ask;
 try {
   ask = registerAsk(app, {
@@ -2250,16 +2258,20 @@ let broadcastTimer = null;
 let _lastBroadcastPayload = null;
 
 /** Build the snapshot payload string. Centralized so broadcast + refresh share it. */
-function buildSnapshotPayload(sparks = orderedSnapshots()) {
+function buildSnapshotPayload(sparks = orderedSnapshots(), evaluateAlerts = false) {
   const generatedAt = Date.now();
   const stale = sparks.flatMap(({ id, online }) => {
     const domains = online ? staleMonitorDomains(monitors.get(id), generatedAt) : [];
     return domains.length ? [[id, domains]] : [];
   });
+  const staleCollectors = Object.fromEntries(stale);
+  if (evaluateAlerts) alertsRuntime.tick(sparks.map(spark => staleCollectors[spark.id]
+    ? { ...spark, staleCollectors: staleCollectors[spark.id] } : spark));
   return JSON.stringify({
     type: "snapshot",
+    alerts: alertsRuntime.snapshotBlock() ?? undefined,
     generatedAt, sparks,
-    staleCollectors: Object.fromEntries(stale),
+    staleCollectors,
     refreshInterval: getSettings().pollIntervalMs,
   });
 }
@@ -2303,7 +2315,7 @@ function forceBroadcast() {
 function startBroadcast() {
   const interval = getSettings().pollIntervalMs;
   broadcastTimer = setInterval(() => {
-    const payload = buildSnapshotPayload();
+    const payload = buildSnapshotPayload(orderedSnapshots(), true);
     // Skip the broadcast entirely when nothing changed since the last tick.
     // A 1s poll that produces identical snapshots becomes free for idle tabs.
     if (_lastBroadcastPayload !== null && payload === _lastBroadcastPayload) return;
@@ -2345,6 +2357,7 @@ if (!startupPreflight.fatal) {
       console.warn("[sparkDash] WARNING: remote bind without SPARKDASH_TOKEN is OPEN — anyone who can reach this port can change settings and power units off. Set SPARKDASH_TOKEN to require a token.");
     }
     startAllMonitors();
+    alertsRuntime.start();
     historyRuntime.start();
     fleetEnergyRuntime.start();
     llmTokenRuntime.start();

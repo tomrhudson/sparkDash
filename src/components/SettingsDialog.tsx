@@ -1,3 +1,4 @@
+import { AlertSettings } from "./AlertSettings";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isValidTimeZone, listTimeZones } from "../shared/timeZone";
 import { fetchSettings, updateSettings } from "../api/client";
@@ -410,6 +411,7 @@ export function SettingsDialog({ open, onClose, onSaved }: SettingsDialogProps) 
                 checked={Boolean(settings.showFleetExceptions)}
                 onChange={(v) => update({ showFleetExceptions: v })}
               />
+              <AlertSettings />
               <ToggleRow
                 title="Save benchmark debug traces"
                 help="Stores prompts, HTTP/completion IDs, content previews, and GPU samples in bench history. Off by default; larger history files."
