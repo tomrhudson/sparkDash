@@ -466,13 +466,14 @@ const llmTokenRuntime = createLlmTokenRuntime({ ledger: llmTokenLedger, orderedS
 const app = express();
 const server = createServer(app);
 
-app.use(express.json());
 // Registered ahead of the auth middleware: a remote browser holding no token
 // (or a stale one) must still be able to learn that it needs one.
 app.get("/api/auth/status", createHostGuardMiddleware(), (req, res) => {
   res.json(authStatus(req));
 });
 app.use(createAuthMiddleware());
+// Dashboard clients send plain JSON. Never decompress request bodies.
+app.use(express.json({ inflate: false }));
 let ask;
 try {
   ask = registerAsk(app, {

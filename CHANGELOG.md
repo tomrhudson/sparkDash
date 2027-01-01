@@ -10,6 +10,7 @@ Format: version sections are listed newest first.
 ## [Unreleased]
 
 ### Fixed
+- **API request handling.** The server checks access before parsing JSON and rejects compressed JSON with HTTP 415. Clients should send uncompressed JSON.
 - **Unified memory headroom.** When Linux availability and reported usage disagree, Overview and Spark detail show **Headroom uncertain** and explain both figures. The warning turns red when either figure falls below 4 GB.
 
 ---
