@@ -112,6 +112,8 @@ export class LlmProbe {
     this._tensorfoldPrefillSeconds = null;
     this._tensorfoldPrevCached = null;
     this._tensorfoldLastPrefill = null;
+    this.cache = null;
+    this._cacheEpoch = null;
     this.prefillActive = false;
     /** Previous prefill counters by kind; null until first labeled sample. */
     this.lastPrefillKinds = null;
@@ -276,8 +278,10 @@ export class LlmProbe {
       this.slotsActive = 0;
       this.generationTps = this.prefillTps = 0;
       this.slotsTotal = Number.isInteger(h.max_batch_size) ? h.max_batch_size : 0;
+      this._applyTensorFoldCache(h.live.cache);
       this._applyTensorFoldLive(h);
       const metric = (key) => this._getPromMetric(counters, "tensorfold:" + key);
+      this.totalCachedTokens = metric("prompt_tokens_cached_total") ?? metric("cached_tokens_total");
       this.totalOutputTokens = metric("generation_tokens_total") ?? 0;
       this.totalPromptTokens = metric("prompt_tokens_total") ?? null;
       this._noteSuccess();
@@ -436,6 +440,8 @@ export class LlmProbe {
     this._tensorfoldPrefillSeconds = null;
     this._tensorfoldPrevCached = null;
     this._tensorfoldLastPrefill = null;
+    this.cache = null;
+    this._cacheEpoch = null;
     this.prefillActive = false;
     this.lastPrefillKinds = null;
     this.lastTtftSum = null;
@@ -1234,6 +1240,8 @@ export class LlmProbe {
    * @param {number} dtSec
    */
   _applyTensorFoldHealth(data, dtSec) {
+    this._applyTensorFoldCache(data?.live?.cache);
+    this.kvCacheTokens = this.kvCacheTokensAvailable = this.kvCacheUsage = null;
     const health = data && typeof data === "object" && !Array.isArray(data) ? data : {};
     // A prompt is being processed right now (no live rate exists for it, see below).
     this.prefillActive = Number(health.streams?.prefilling) > 0;
@@ -1255,7 +1263,8 @@ export class LlmProbe {
     this._applyExl3Health(health, dtSec);
     // TensorFold 0.5.0 (cuda/health.py) publishes cumulative cached prompt tokens
     // alongside the EXL3-style counters; older builds omit it (stays null).
-    const cached = health.cached_tokens_total == null ? NaN : Number(health.cached_tokens_total);
+    const cachedRaw = health.prompt_tokens_cached_total ?? health.cached_tokens_total;
+    const cached = cachedRaw == null ? NaN : Number(cachedRaw);
     if (Number.isFinite(cached) && cached >= 0) this.totalCachedTokens = cached;
     this._tensorfoldPrevCached = Number.isFinite(cached) && cached >= 0 ? cached : null;
     const batch = Number(health.max_batch_size);
@@ -1290,6 +1299,8 @@ export class LlmProbe {
     const pool = count(health.pool_tokens);
     const poolFree = count(health.pool_free_tokens);
     if (Number.isFinite(pool) && pool > 0 && Number.isFinite(poolFree) && poolFree >= 0) {
+      this.kvCacheTokens = pool;
+      this.kvCacheTokensAvailable = Math.min(poolFree, pool);
       const used = 1 - Math.min(poolFree, pool) / pool;
       this.kvCacheUsage = Math.round(used * 10000) / 10000;
     }
@@ -1328,6 +1339,165 @@ export class LlmProbe {
    * Those are used as-is (no counter diff needed). Older builds have no `live` block.
    * @param {Record<string, unknown> | null} data
    */
+  _cacheRestarted() {
+    this.totalCachedTokens = null;
+    this.totalCachedTokensSource = null;
+    this.prefixCacheHitRate = null;
+    this._tensorfoldSeeded = false;
+    this._tensorfoldPrevCached = null;
+    this._tensorfoldPrefillSeconds = null;
+    this.cachedPrefillTps = null;
+    this.uncachedPrefillTps = null;
+    this.lastPrefillKinds = null;
+  }
+
+  _applyTensorFoldCache(raw) {
+    const count = (v) => {
+      if (v == null) return null;
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+    };
+    const bytes = (v) => {
+      if (v == null) return null;
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    };
+    const stamp = (v) => {
+      if (!(raw && typeof raw === "object" && !Array.isArray(raw))) return null;
+      const epoch = raw.engine_epoch == null ? "" : String(raw.engine_epoch);
+      const ns = Number(raw.observed_unix_ns);
+      return {
+        engineEpoch: epoch || null,
+        // A u64 nanosecond stamp exceeds 2^53, so the millisecond figure is rounded here once
+        // and used for ordering only; the raw epoch string stays the identity.
+        observedAt: Number.isFinite(ns) && ns > 0 ? Math.round(ns / 1e6) : null,
+      };
+    };
+
+    if (raw == null) {
+      this.cache = { status: "unavailable", source: "health", reason: "engine reports no cache group" };
+      return;
+    }
+    if (typeof raw !== "object" || Array.isArray(raw)) {
+      this.cache = { status: "invalid", source: "health", reason: "cache group is not an object" };
+      return;
+    }
+    const meta = stamp(raw) ?? { engineEpoch: null, observedAt: null };
+    // A new engine epoch is a restarted engine: its cumulative counters began again at zero, so a
+    // window that spans the restart has no reuse share to report (see _cacheRestarted). A failed read
+    // never gets here, so a transient miss keeps the last epoch rather than re-baselining on nothing.
+    if (meta.engineEpoch && this._cacheEpoch && meta.engineEpoch !== this._cacheEpoch) {
+      this._cacheRestarted();
+    }
+    if (meta.engineEpoch) this._cacheEpoch = meta.engineEpoch;
+    const version = Number(raw.schema_version);
+    if (!Number.isFinite(version) || version !== 1) {
+      this.cache = {
+        status: "unsupported",
+        source: "health",
+        ...meta,
+        schemaVersion: Number.isFinite(version) ? version : null,
+        reason: "unknown cache schema version",
+      };
+      return;
+    }
+    const base = {
+      source: "health",
+      schemaVersion: version,
+      engineEpoch: meta.engineEpoch,
+      observedAt: meta.observedAt,
+      // The engine's own limits: one request's positions, the streams it admits.
+      contextLimitPositions: count(raw.context_limit_positions),
+      streamCapacity: count(raw.stream_capacity),
+    };
+
+    if (raw.consistent !== true) {
+      this.cache = { ...base, status: "inconsistent", pool: null, promptState: null, reason: "engine reports inconsistent accounting" };
+      return;
+    }
+
+    let pool = null;
+    let poolInvalid = false;
+    const p = raw.pool;
+    if (p != null && typeof p === "object" && !Array.isArray(p)) {
+      const fields = {
+        capacityPositions: count(p.capacity_positions),
+        activeReservedPositions: count(p.active_reserved_positions),
+        retainedPrefixPositions: count(p.retained_prefix_positions),
+        retainedGrowthPositions: count(p.retained_growth_positions),
+        unclaimedPositions: count(p.unclaimed_positions),
+        validStates: count(p.valid_states),
+        invalidationsTotal: count(p.invalidations_total),
+        placementBlocksTotal: count(p.placement_blocks_total),
+      };
+      const spans = [
+        fields.activeReservedPositions,
+        fields.retainedPrefixPositions,
+        fields.retainedGrowthPositions,
+        fields.unclaimedPositions,
+      ];
+      const capacity = fields.capacityPositions;
+      const complete = capacity != null && capacity > 0 && spans.every((v) => v != null);
+      // The four categories are a partition (cache.zig's accountIvs); a report that does not add
+      // up is a broken observation, not partial data to guess around.
+      if (complete && spans.reduce((sum, v) => sum + v, 0) === capacity) pool = fields;
+      else poolInvalid = true;
+    }
+
+    let promptState = null;
+    let storeInvalid = false;
+    const st = raw.prompt_state;
+    if (st != null && typeof st === "object" && !Array.isArray(st)) {
+      const enabled = st.enabled === true;
+      const budgetBytes = bytes(st.budget_bytes);
+      const heldBytes = bytes(st.held_bytes);
+      const fields = {
+        enabled,
+        budgetBytes,
+        heldBytes,
+        spareBytes: bytes(st.spare_bytes),
+        entries: count(st.entries),
+        hitsTotal: count(st.hits_total),
+        missesTotal: count(st.misses_total),
+        evictionsTotal: count(st.evictions_total),
+        refusalsTotal: count(st.refusals_total),
+        failuresTotal: count(st.failures_total),
+        failuresKeepTotal: count(st.failures_keep_total),
+        failuresRestoreTotal: count(st.failures_restore_total),
+        failuresPeerForgetTotal: count(st.failures_peer_forget_total),
+      };
+      if (enabled && (budgetBytes == null || heldBytes == null)) storeInvalid = true;
+      else if (enabled && budgetBytes > 0 && heldBytes > budgetBytes) storeInvalid = true;
+      else promptState = fields;
+    }
+
+    if (poolInvalid || storeInvalid) {
+      this.cache = {
+        ...base,
+        status: "inconsistent",
+        pool: poolInvalid ? null : pool,
+        promptState: storeInvalid ? null : promptState,
+        reason: poolInvalid
+          ? "pool categories do not sum to the capacity"
+          : "prompt-state storage exceeds its budget",
+      };
+      return;
+    }
+
+    const missing = [];
+    if (!pool) missing.push("pool");
+    if (!promptState || promptState.enabled !== true) missing.push("prompt_state");
+    const status = missing.length === 0 ? "full" : missing.length === 2 ? "unavailable" : "partial";
+    this.cache = {
+      ...base,
+      status,
+      pool,
+      promptState,
+      missing,
+      reason: status === "unavailable" ? "engine reports no cache values" : missing.length ? `missing: ${missing.join(", ")}` : null,
+    };
+  }
+
   _applyTensorFoldLive(data) {
     const live = data && typeof data === "object" ? data.live : null;
     if (!live || typeof live !== "object" || Array.isArray(live)) return;
@@ -1363,6 +1533,7 @@ export class LlmProbe {
     }
     if (typeof txt !== "string" || !txt.includes("tensorfold:")) return;
     const m = (name) => this._getPromMetric(txt, `tensorfold:${name}`);
+    this.totalCachedTokens = m("prompt_tokens_cached_total") ?? m("cached_tokens_total") ?? this.totalCachedTokens;
     const gen = m("generation_tokens_total");
     const prompt = m("prompt_tokens_total");
     if (Number.isFinite(gen) && gen >= 0) this.totalOutputTokens = gen;
@@ -2334,6 +2505,7 @@ export class LlmProbe {
       totalOutputTokens: this.totalOutputTokens,
       totalPromptTokens: this.totalPromptTokens ?? null,
       totalCachedTokens: this.totalCachedTokens ?? null,
+      ...(this.backendType === "tensorfold" ? { cache: this.cache } : {}),
       kvCacheUsage: this.kvCacheUsage,
       kvCacheTokens: this.kvCacheTokens,
       kvCacheTokensAvailable: this.kvCacheTokensAvailable,

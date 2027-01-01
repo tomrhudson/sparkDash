@@ -345,3 +345,21 @@ test("_applyTensorFoldHealth: prefillActive follows streams.prefilling and the l
   probe._applyTensorFoldHealth(h(3000, 12, 1), 2);
   assert.equal(probe.prefillTps, 0);
 });
+
+test("TensorFold cache accounting rejects inconsistent partitions and clears stale pool readings", async () => {
+  const probe = new LlmProbe({lanIp:"127.0.0.1"}, 8888);
+  const cache = { schema_version: 1, engine_epoch: "123", observed_unix_ns: "1700000000000000000", consistent: true,
+    pool: {capacity_positions: 1024, active_reserved_positions: 128, retained_prefix_positions: 256,
+      retained_growth_positions: 128, unclaimed_positions: 512} };
+  const result = await probe.probeLoopback(async () => JSON.stringify({status:"ok", model:"fixture", live:{cache}}));
+  assert.equal(result.cache.status, "partial");
+  assert.equal(result.cache.pool.unclaimedPositions, 512);
+  cache.pool.unclaimed_positions++;
+  probe._applyTensorFoldHealth({live:{cache}, pool_tokens: 2048, pool_free_tokens: 512}, 2);
+  assert.equal(probe.cache.status, "inconsistent");
+  assert.equal(probe.cache.pool, null);
+  assert.equal(probe.kvCacheTokensAvailable, 512);
+  probe._applyTensorFoldHealth(null, 2);
+  assert.equal(probe.cache.status, "unavailable");
+  assert.equal(probe.kvCacheUsage, null);
+});

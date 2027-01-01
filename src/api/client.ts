@@ -772,7 +772,14 @@ export interface HistoryPoint {
 export interface UnitMetrics {
   enabled: true; from: number; to: number; stepMs: number; llmStepMs: number;
   points: HistoryPoint[];
-  llm: {port: number; points: HistoryPoint[]; changes?: { t: number; model: string }[]}[];
+  cache?: {endpoints: {port: number; points: {
+    t: number; reusePct?: number; pool?: {capacity: number; unclaimed: number; active: number}
+  }[]}[]; events: {t:number; port:number; kind:string}[]};
+  llm: {port: number; insights?: {
+    available: boolean; sampleBuckets: number;
+    timeInState?: {queuedFraction: number | null; runningMean: number | null; waitingMax: number | null};
+    cache?: {hitRate: number | null}; kv?: {preemptions: number | null};
+  }; points: HistoryPoint[]; changes?: { t: number; model: string }[]}[];
 }
-export const getUnitHistory = (id: string, range: string) =>
-  apiFetch<UnitMetrics | { enabled: false }>(`/api/sparks/${encodeURIComponent(id)}/history?range=${encodeURIComponent(range)}`);
+export const getUnitHistory = (id: string, range: string, model = "") =>
+  apiFetch<UnitMetrics | { enabled: false }>(`/api/sparks/${encodeURIComponent(id)}/history?range=${encodeURIComponent(range)}&insights=1&model=${encodeURIComponent(model)}`);

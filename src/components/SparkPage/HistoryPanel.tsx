@@ -9,9 +9,36 @@ const metrics = [
   ["cpuUtil", "CPU load", "%"], ["cpuTemp", "CPU temperature", "°C"],
   ["netRx", "Network in", "MiB/s"], ["netTx", "Network out", "MiB/s"],
 ];
-const rates = [["genTps", "Decode", "tok/s"], ["prefillTps", "Prefill", "tok/s"], ["kvUsage", "KV cache", "%"]];
+const rates = [["genTps", "Decode", "tok/s"], ["prefillTps", "Prefill", "tok/s"], ["kvUsage", "KV cache", "%"], ["requestsWaiting", "Waiting requests", ""], ["requestsRunning", "Running requests", ""]];
 const stamp = (ms: number) => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const number = (x: number) => x.toLocaleString(undefined, {maximumFractionDigits: 2});
+
+function EndpointSummary({endpoint, data, filtered}: {
+  endpoint: UnitMetrics["llm"][number]; data: UnitMetrics; filtered: boolean;
+}) {
+  const stats = endpoint.insights;
+  const state = stats?.timeInState;
+  const cache = !filtered ? data.cache?.endpoints.find(c => c.port === endpoint.port) : undefined;
+  const pool = cache?.points.at(-1)?.pool;
+  const records = [
+    ["Measured buckets", stats?.sampleBuckets],
+    ["Queued buckets", state?.queuedFraction == null ? null : number(state.queuedFraction * 100) + "%"],
+    ["Mean running", state?.runningMean],
+    ["Highest mean queue", state?.waitingMax],
+    ["Prompt reuse", stats?.cache?.hitRate == null ? null : number(stats.cache.hitRate * 100) + "%"],
+    ["Preemptions", stats?.kv?.preemptions],
+    ["Pool capacity", pool ? number(pool.capacity) + " positions" : null],
+    ["Unclaimed", pool ? number(pool.unclaimed) + " positions" : null],
+  ].filter(([, value]) => value != null);
+  const cacheRows = cache?.points.flatMap(p => p.reusePct == null ? [] :
+    [{t: p.t, reuse: {avg: p.reusePct, max: p.reusePct}}]);
+  return <>
+    {stats?.available && <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
+      {records.map(([key,value]) => <div key={key}><dt className="text-muted">{key}</dt><dd className="tabular-nums">{value}</dd></div>)}
+    </dl>}
+    {cacheRows?.length ? <Trend data={data} step={data.stepMs} rows={cacheRows} metric={["reuse","TensorFold prompt reuse","%"]}/> : null}
+  </>;
+}
 
 function Trend({ data, rows, metric, step, fahrenheit, changes = [] }: {
   data: UnitMetrics; rows: HistoryPoint[]; metric: string[]; step: number; fahrenheit?: boolean;
@@ -76,7 +103,7 @@ export function HistoryPanel({id, temperatureUnit}: {id: string; temperatureUnit
       if (busy || document.hidden) return;
       busy = true;
       try {
-        const result = await getUnitHistory(id, range);
+        const result = await getUnitHistory(id, range, model);
         if (!cancelled) {
           setData(result.enabled ? result : undefined);
           setError(!result.enabled);
@@ -88,7 +115,7 @@ export function HistoryPanel({id, temperatureUnit}: {id: string; temperatureUnit
     const timer = window.setInterval(refresh, 60000);
     document.addEventListener("visibilitychange", refresh);
     return () => { cancelled = true; clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
-  }, [id, range, open]);
+  }, [id, range, open, model]);
   const models = [...new Set(data?.llm.flatMap(e => [
     ...e.points.flatMap(p => p.model ? [p.model] : []),
     ...(e.changes ?? []).flatMap(c => c.model ? [c.model] : []),
@@ -116,6 +143,7 @@ export function HistoryPanel({id, temperatureUnit}: {id: string; temperatureUnit
             <h4 className="text-sm font-medium">Port {e.port} · {model || "All models"}</h4>
             {e.changes?.length ? <p className="text-xs text-amber-400">Model changes · {e.changes.slice(-5).map(c => stamp(c.t) + " → " + (c.model || "Unknown")).join(" · ")}</p> : null}
             {e.points.some(p => p.mixed) && <p className="text-xs text-muted">Mixed buckets are excluded when filtering by model.</p>}
+            <EndpointSummary endpoint={e} data={data} filtered={Boolean(model)}/>
             {!rows.length && <p className="text-xs">No matching samples</p>}
             <div className="grid gap-3 md:grid-cols-3">{rates.map(m =>
               <Trend key={m[0]} data={data} metric={m} rows={rows} step={data.llmStepMs} changes={e.changes}/>)}</div>
