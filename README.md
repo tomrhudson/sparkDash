@@ -943,3 +943,17 @@ The [`sparkdash-dgx-cluster`](https://github.com/glanceapp/community-widgets/tre
 - Built with [React](https://react.dev/), [Vite](https://vitejs.dev/), [Tailwind CSS](https://tailwindcss.com/), [Express](https://expressjs.com/), [ws](https://github.com/websockets/ws), [undici](https://github.com/nodejs/undici), [dnd kit](https://dndkit.com/) and [dotenv](https://github.com/motdotla/dotenv). Licenses and copyright notices are in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
 
 Built for the **NVIDIA DGX Spark (GB10)** on ARM64.
+
+### Extended metrics history
+
+The GPU chart keeps eight hours of dense samples and up to seven days of minute samples.
+Set the boolean `metricsHistory` in Settings to retain other metrics. It defaults to off.
+The authenticated `GET /api/sparks/:id/history?range=24h` endpoint accepts 1h, 6h, 24h, 7d and 30d.
+Unit metrics retain one-minute buckets for 48 hours and 15-minute buckets for 30 days.
+Endpoint metrics retain five-minute buckets for 24 hours and hourly buckets for 30 days.
+Turning collection off stops new writes and hides the extended results. Existing files remain on disk.
+Missing readings stay gaps. Linux MemAvailable is recorded independently when reported.
+Conflicting unified readings contribute a conflict flag and no free-memory estimate.
+
+The history implementation adapts MiaAI-Lab/sparkDash at e9504e5, preserving the existing
+Ask summaries, authentication and memory conflict handling.

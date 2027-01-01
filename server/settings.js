@@ -56,6 +56,7 @@ const DEFAULTS = Object.freeze({
    * Off by default: when off the path answers 404.
    */
   prometheusExport: false,
+  metricsHistory: false,
 });
 
 const POLL_INTERVAL_MIN_MS = 500;
@@ -116,6 +117,7 @@ function _clampSettings(settings) {
       : DEFAULTS.energyCurrency;
   s.timeZone = isValidTimeZone(s.timeZone) ? String(s.timeZone).trim() : "";
   s.showVramBreakdown = Boolean(s.showVramBreakdown);
+  s.metricsHistory = s.metricsHistory === true;
   s.prometheusExport = Boolean(s.prometheusExport);
   // Ensure temperatureUnit is valid
   if (s.temperatureUnit !== "celsius" && s.temperatureUnit !== "fahrenheit") {

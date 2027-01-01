@@ -9,7 +9,6 @@ import dotenv from "dotenv";
 import { SparkRegistry } from "./sparks/SparkRegistry.js";
 import { resolveFrontendDir, FRONTEND_MISSING_MESSAGE } from "./frontendDir.js";
 import { SparkMonitor } from "./sparks/SparkMonitor.js";
-import { collectionWasSuccessful } from "./collectors/SystemCollector.js";
 import { sshExec } from "./collectors/ssh.js";
 import { comfyCancelJob } from "./collectors/comfyActions.js";
 import {
@@ -55,7 +54,8 @@ import { compareSemver, getLatestRelease } from "./collectors/HermesReleases.js"
 import { FLEET_ENERGY_JSON_PATH, FLEET_ENERGY_MONTHLY_JSON_PATH } from "./config.js";
 import { FleetEnergyTracker } from "./energy/FleetEnergyTracker.js";
 import { EventLog } from "./events/EventLog.js";
-import { GpuHistory, deviceReadings } from "./metrics/GpuHistory.js";
+import { UnitHistory } from "./metrics/UnitHistory.js";
+import { createUnitHistoryRuntime, registerUnitHistoryRoutes, staleMonitorDomains } from "./metrics/UnitHistoryRuntime.js";
 import { LauncherStore } from "./llmlaunch/LauncherStore.js";
 import { LauncherManager } from "./llmlaunch/LauncherManager.js";
 import { ToolEvalStore } from "./tooleval/ToolEvalStore.js";
@@ -303,31 +303,14 @@ const eventLog = new EventLog({
 });
 
 // ─── GPU history (so a fresh page can draw the last hours at once) ─────
-const gpuHistory = new GpuHistory({
+const metricsHistoryEnabled = () => getSettings().metricsHistory === true;
+const gpuHistory = new UnitHistory({
   file: process.env.GPU_HISTORY_JSON_PATH || path.join(ROOT, "config", "gpu-history.json"),
+  longFile: process.env.GPU_HISTORY_LONG_JSON_PATH || path.join(ROOT, "config", "gpu-history-long.json"),
+  tiersFile: process.env.METRICS_HISTORY_JSON_PATH || path.join(ROOT, "config", "metrics-history.json"),
+  tiersEnabled: metricsHistoryEnabled,
 });
-const GPU_HISTORY_SAMPLE_MS = 2000;
-function sampleGpuHistory() {
-  try {
-    for (const snap of orderedSnapshots()) {
-      const gpu = snap?.metrics?.gpu;
-      // Require a real collection: a default/failed GPU result would record a fabricated 0 C / 0 %.
-      if (!snap?.online || !gpu || !collectionWasSuccessful(gpu)) continue;
-      const draw = gpu.power?.draw;
-      const limit = gpu.power?.limit;
-      const powerPct = Number.isFinite(draw) && Number.isFinite(limit) && limit > 0 ? Math.min(100, (draw / limit) * 100) : null;
-      const at = Date.now();
-      if (gpuHistory.record(snap.id, at, gpu.usage, gpu.temperature, powerPct, deviceReadings(gpu.gpus))) {
-        ask?.rollups.add(snap.id, at, gpu.usage, gpu.temperature, powerPct);
-      }
-    }
-  } catch {
-    /* sampling must never break the server */
-  }
-}
-const gpuHistoryTimer = setInterval(sampleGpuHistory, GPU_HISTORY_SAMPLE_MS);
-gpuHistoryTimer.unref?.();
-gpuHistory.start();
+
 
 /** Record an event; never throws (callers sit in poll loops and routes). */
 function recordEvent(event) {
@@ -452,6 +435,11 @@ function orderedSnapshots() {
     .filter(Boolean)
     .map((m) => m.snapshot());
 }
+
+const historyRuntime = createUnitHistoryRuntime({
+  store: gpuHistory, orderedSnapshots, monitors, isEnabled: metricsHistoryEnabled,
+  onGpuSample: (...args) => ask?.rollups.add(...args),
+});
 
 const fleetEnergyRuntime = createFleetEnergyRuntime({
   tracker: fleetEnergyTracker,
@@ -769,11 +757,9 @@ app.put("/api/settings", (req, res) => {
   }
 });
 
-// Recent GPU utilization / temperature / power % for one Spark (parallel arrays), newest last.
-app.get("/api/sparks/:id/gpu-history", (req, res) => {
-  if (!registry.getSpark(req.params.id)) return res.status(404).json({ error: "Spark not found" });
-  const windowMs = Math.min(8 * 3600_000, Math.max(60_000, Number(req.query.windowMs) || 8 * 3600_000));
-  res.json(gpuHistory.get(req.params.id, Date.now() - windowMs));
+registerUnitHistoryRoutes(app, {
+  store: gpuHistory, isEnabled: metricsHistoryEnabled,
+  hasUnit: (id) => Boolean(registry.getSpark(id)),
 });
 
 app.get("/api/sparks/:id/metrics", (req, res) => {
@@ -2252,11 +2238,16 @@ let broadcastTimer = null;
 let _lastBroadcastPayload = null;
 
 /** Build the snapshot payload string. Centralized so broadcast + refresh share it. */
-function buildSnapshotPayload() {
+function buildSnapshotPayload(sparks = orderedSnapshots()) {
+  const generatedAt = Date.now();
+  const stale = sparks.flatMap(({ id, online }) => {
+    const domains = online ? staleMonitorDomains(monitors.get(id), generatedAt) : [];
+    return domains.length ? [[id, domains]] : [];
+  });
   return JSON.stringify({
     type: "snapshot",
-    generatedAt: Date.now(),
-    sparks: orderedSnapshots(),
+    generatedAt, sparks,
+    staleCollectors: Object.fromEntries(stale),
     refreshInterval: getSettings().pollIntervalMs,
   });
 }
@@ -2342,6 +2333,7 @@ if (!startupPreflight.fatal) {
       console.warn("[sparkDash] WARNING: remote bind without SPARKDASH_TOKEN is OPEN — anyone who can reach this port can change settings and power units off. Set SPARKDASH_TOKEN to require a token.");
     }
     startAllMonitors();
+    historyRuntime.start();
     fleetEnergyRuntime.start();
     llmTokenRuntime.start();
   });
@@ -2382,8 +2374,7 @@ async function shutdown(signal) {
     console.error("[sparkDash] failed to flush event log:", err.message);
   }
   try {
-    clearInterval(gpuHistoryTimer);
-    gpuHistory.stop();
+    historyRuntime.stop();
     ask?.stop();
   } catch (err) {
     console.error("[sparkDash] failed to flush GPU history:", err.message);
