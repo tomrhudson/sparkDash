@@ -231,3 +231,17 @@ test("loopback collector exposes only measurements, reports busy and fails close
     false,
   );
 });
+
+test("extended history answers are scoped and never give uncertain intervals a free-memory value", () => {
+  const src = { nodes: () => [{id: "a", name: "A"}, {id: "b", name: "B"}],
+    metricsHistoryEnabled: () => true,
+    gpu: {query: (id, range, now) => {
+      assert.equal(id, "b");
+      assert.equal(range, "6h");
+      return {points: [{t: now, memConflict: {max:1}, memFreeMB: {min: 8000}, cpuUtil: {max: 77}}]};
+    }} };
+  const scope = {fields: ["metricsHistory"], hours: 4, node: "b"};
+  assert.deepEqual(query(src, scope).panels.metricsHistory.rows, [["B","—","Uncertain","77","1"]]);
+  src.metricsHistoryEnabled = () => false;
+  assert.deepEqual(query(src, scope).panels.metricsHistory.rows, []);
+});

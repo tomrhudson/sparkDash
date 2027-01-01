@@ -178,6 +178,7 @@ function DashboardApp() {
     lastValidSnapshotAt,
     snapshotError,
     refreshInterval,
+    staleCollectors,
   } = useSnapshot();
   const sparks = snapSparks;
   const activeSpark = liveActive;
@@ -587,6 +588,8 @@ function DashboardApp() {
                 />
               ) : displayActive ? (
                 <SparkPage
+                  metricsHistory={settings?.metricsHistory}
+                  staleCollectors={staleCollectors?.[displayActive.id]}
                   spark={displayActive}
                   fleet={displaySparks}
                   showVramBreakdown={settings?.showVramBreakdown ?? true}

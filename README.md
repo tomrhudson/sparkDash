@@ -957,3 +957,9 @@ Conflicting unified readings contribute a conflict flag and no free-memory estim
 
 The history implementation adapts MiaAI-Lab/sparkDash at e9504e5, preserving the existing
 Ask summaries, authentication and memory conflict handling.
+
+Open **Settings → Extended metrics history**, then **Show trends** on a unit page.
+Charts refresh once a minute while expanded and visible. Choose a model to omit
+buckets that straddle switches on a shared port. The filter applies to endpoint
+rates only. Ask and saved dashboards expose **Extended metrics** for peak power,
+CPU load, minimum headroom and the count of conflicting buckets.

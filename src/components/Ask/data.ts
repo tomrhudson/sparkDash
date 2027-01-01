@@ -3,6 +3,7 @@ import { authHeaders } from "../../api/authToken";
 export const labels = {
   fleetStatus: "Fleet status",
   gpuHistory: "GPU history",
+  metricsHistory: "Extended metrics",
   modelStatus: "Model performance",
   benchmarkHistory: "Benchmark comparison",
   energySummary: "Fleet energy",
@@ -15,6 +16,7 @@ export const fields = Object.keys(labels) as Field[];
 export const links: Record<Field, string> = {
   fleetStatus: "/",
   gpuHistory: "/",
+  metricsHistory: "/",
   modelStatus: "/",
   benchmarkHistory: "/bench/decode",
   energySummary: "/energy",

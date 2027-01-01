@@ -4,6 +4,7 @@ import { z } from "zod";
 export const tools = [
   "fleetStatus",
   "gpuHistory",
+  "metricsHistory",
   "modelStatus",
   "benchmarkHistory",
   "energySummary",

@@ -185,6 +185,9 @@ export function createUnitHistoryRuntime({
           return {
             id: snap?.id,
             llmPorts: snap?.llmPorts,
+            models: snap?.online && freshness("llm") ? (snap.metrics?.llm ?? [])
+              .filter((entry) => entry?.available && entry.measurementValid !== false)
+              .map((entry) => [entry.port, entry.modelId]) : [],
             values: {
               ...extractSample(snap, freshness),
               ...llmTracker.record(snap, atMs, freshness),

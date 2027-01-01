@@ -18,6 +18,7 @@ function wsUrl(): string {
  */
 export function useSnapshot() {
   const [sparks, setSparks] = useState<SparkSnapshot[]>([]);
+  const [staleCollectors, setStale] = useState<Record<string, string[]>>({});
   const [connected, setConnected] = useState(false);
   const [lastValidSnapshotAt, setLastValidSnapshotAt] = useState<number | null>(null);
   const [snapshotGeneratedAt, setSnapshotGeneratedAt] = useState<number | null>(null);
@@ -74,6 +75,7 @@ export function useSnapshot() {
           const receivedAt = Date.now();
           // Feed the central history store (8b) before notifying React state.
           ingestSnapshots(msg.sparks, msg.generatedAt ?? receivedAt);
+          setStale(msg.staleCollectors ?? {});
           setSparks(msg.sparks);
           setConnected(true);
           receivedSnapshot = true;
@@ -154,5 +156,6 @@ export function useSnapshot() {
     snapshotGeneratedAt,
     snapshotError,
     refreshInterval,
+    staleCollectors,
   };
 }

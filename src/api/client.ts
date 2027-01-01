@@ -760,3 +760,19 @@ export interface GpuHistoryResponse {
 export function getGpuHistory(sparkId: string, windowMs: number): Promise<GpuHistoryResponse> {
   return apiFetch<GpuHistoryResponse>(`/api/sparks/${encodeURIComponent(sparkId)}/gpu-history?windowMs=${Math.round(windowMs)}`);
 }
+
+export interface BucketStat {
+  avg: number; min?: number; max: number; p50?: number;
+  activeCount?: number; activeSum?: number;
+}
+export interface HistoryPoint {
+  t: number; mixed?: boolean; model?: string;
+  [series: string]: BucketStat | number | boolean | string | undefined;
+}
+export interface UnitMetrics {
+  enabled: true; from: number; to: number; stepMs: number; llmStepMs: number;
+  points: HistoryPoint[];
+  llm: {port: number; points: HistoryPoint[]; changes?: { t: number; model: string }[]}[];
+}
+export const getUnitHistory = (id: string, range: string) =>
+  apiFetch<UnitMetrics | { enabled: false }>(`/api/sparks/${encodeURIComponent(id)}/history?range=${encodeURIComponent(range)}`);

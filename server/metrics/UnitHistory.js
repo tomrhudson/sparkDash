@@ -97,10 +97,36 @@ function newTiers(specs) {
   }));
 }
 
+// A port can serve several models over a month. Retain the edge preceding
+// the window, and bound churn even for a rapidly changing router.
+function trackModel(unit, port, t, model) {
+  const events = unit.models.get(port) ?? [];
+  const id = typeof model === "string" ? model.trim().slice(0, 256) : "";
+  if (events.at(-1)?.model !== id) events.push({ t, model: id });
+  const cutoff = t - 30 * 86400000;
+  while (events.length > 1024 || events[1]?.t <= cutoff) events.shift();
+  unit.models.set(port, events);
+}
+
+function labelBuckets(events, points, stepMs) {
+  if (!events?.length) return;
+  let i = -1;
+  for (const point of points) {
+    const end = point.t + stepMs;
+    while (events[i + 1]?.t <= point.t) i++;
+    const before = i;
+    while (events[i + 1]?.t < end) i++;
+    // Never credit a bucket containing a switch to either model.
+    if (i !== before && (before >= 0 || i > 0)) point.mixed = true;
+    else if (events[i]?.model) point.model = events[i].model;
+  }
+}
+
 function newUnit() {
   return {
     tiers: newTiers(BUCKET_TIERS),
     llmTiers: newTiers(LLM_BUCKET_TIERS),
+    models: new Map(),
     /** LLM ports the unit has configured; series for other ports are dropped on save. */
     ports: null,
   };
@@ -450,6 +476,12 @@ export class UnitHistory {
     for (const [id, tiers] of Object.entries(state.units)) {
       if (!tiers || typeof tiers !== "object") continue;
       const unit = newUnit();
+      for (const item of Array.isArray(tiers.models) ? tiers.models : []) {
+        if (!Array.isArray(item)) continue;
+        const [port, t, model] = item;
+        if (!Number.isInteger(port) || !finite(t) || t > atMs || typeof model !== "string") continue;
+        trackModel(unit, port, t, model);
+      }
       let any = false;
       const loadTiers = (specs, target, llmOnly) => {
         specs.forEach((spec, idx) => {
@@ -598,6 +630,9 @@ export class UnitHistory {
       }
       if (!unit) continue;
       if (Array.isArray(input.llmPorts)) unit.ports = new Set(input.llmPorts.filter(Number.isInteger));
+      for (const [port, model] of input.models ?? []) {
+        if (unit.ports?.has(port)) trackModel(unit, port, atMs, model);
+      }
       this._closeEnded(unit, atMs);
       const unitKeys = keys.filter((k) => parseLlmKey(k) === null);
       const llmKeys = keys.filter((k) => parseLlmKey(k) !== null);
@@ -732,7 +767,13 @@ export class UnitHistory {
       points,
       llm: [...llm.entries()]
         .sort((a, b) => a[0] - b[0])
-        .map(([port, byT]) => ({ port, points: [...byT.values()] })),
+        .map(([port, byT]) => {
+          const points = [...byT.values()];
+          const events = unit?.models.get(port);
+          labelBuckets(events, points, llmSpec.stepMs);
+          const changes = events?.filter((e, i) => i > 0 && e.t >= from && e.t <= to);
+          return { port, points, ...(changes?.length ? { changes } : {}) };
+        }),
     };
   }
 
@@ -777,6 +818,12 @@ export class UnitHistory {
     };
     add(BUCKET_TIERS, unit.tiers);
     add(LLM_BUCKET_TIERS, unit.llmTiers);
+    const models = [];
+    for (const [port, events] of unit.models) {
+      if (unit.ports && !unit.ports.has(port)) continue;
+      for (const { t, model } of events) models.push([port, t, model]);
+    }
+    if (models.length) tiers.models = models;
     return any ? tiers : null;
   }
 
