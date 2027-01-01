@@ -54,6 +54,7 @@ import { compareSemver, getLatestRelease } from "./collectors/HermesReleases.js"
 import { FLEET_ENERGY_JSON_PATH, FLEET_ENERGY_MONTHLY_JSON_PATH } from "./config.js";
 import { FleetEnergyTracker } from "./energy/FleetEnergyTracker.js";
 import { EventLog } from "./events/EventLog.js";
+import { CacheHistory } from "./metrics/CacheHistory.js";
 import { UnitHistory } from "./metrics/UnitHistory.js";
 import { createUnitHistoryRuntime, registerUnitHistoryRoutes, staleMonitorDomains } from "./metrics/UnitHistoryRuntime.js";
 import { LauncherStore } from "./llmlaunch/LauncherStore.js";
@@ -436,7 +437,12 @@ function orderedSnapshots() {
     .map((m) => m.snapshot());
 }
 
+const cacheStore = new CacheHistory({
+  file: process.env.CACHE_HISTORY_JSON_PATH || path.join(ROOT, "config", "cache-history.json"),
+  isEnabled: metricsHistoryEnabled,
+});
 const historyRuntime = createUnitHistoryRuntime({
+  cacheStore,
   store: gpuHistory, orderedSnapshots, monitors, isEnabled: metricsHistoryEnabled,
   onGpuSample: (...args) => ask?.rollups.add(...args),
 });
@@ -758,6 +764,7 @@ app.put("/api/settings", (req, res) => {
 });
 
 registerUnitHistoryRoutes(app, {
+  cacheStore,
   store: gpuHistory, isEnabled: metricsHistoryEnabled,
   hasUnit: (id) => Boolean(registry.getSpark(id)),
 });

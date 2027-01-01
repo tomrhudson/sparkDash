@@ -8,6 +8,7 @@ import { collectionWasSuccessful } from "../collectors/SystemCollector.js";
 import { deviceReadings } from "./UnitHistory.js";
 import { extractSample } from "./historySample.js";
 import { createLlmHistoryTracker } from "./LlmHistoryTracker.js";
+import { computeLlmInsights } from "./llmInsights.js";
 import { HISTORY_RANGES } from "./historyTiers.js";
 
 /** One sample per collector poll at the default 2 s cadence. */
@@ -99,7 +100,7 @@ export function createUnitHistoryHandler({ store, cacheStore = null, hasUnit, is
     }
     if (!isEnabled()) return res.json({ enabled: false });
     const atMs = now();
-    const withCounts = req.query?.counts === "1";
+    const withCounts = req.query?.counts === "1" || req.query?.insights === "1";
     let cache = null;
     try {
       cache = cacheStore ? cacheStore.query(id, range, atMs) : null;
@@ -107,7 +108,15 @@ export function createUnitHistoryHandler({ store, cacheStore = null, hasUnit, is
       // The gauge tiers must answer even if the cache sidecar cannot.
       cache = null;
     }
-    return res.json({ enabled: true, ...store.query(id, range, atMs, { withCounts }), cache });
+    const history = store.query(id, range, atMs, { withCounts });
+    if (req.query?.insights === "1") {
+      for (const endpoint of history.llm) {
+        const model = req.query.model;
+        const points = model ? endpoint.points.filter(p => !p.mixed && p.model === model) : endpoint.points;
+        endpoint.insights = computeLlmInsights({points, stepMs: history.llmStepMs});
+      }
+    }
+    return res.json({ enabled: true, ...history, cache });
   };
 }
 
@@ -169,7 +178,8 @@ export function createUnitHistoryRuntime({
       if (!isEnabled()) return;
       for (const snap of snapshots) {
         try {
-          cacheStore?.record(snap, atMs);
+          const fresh = monitorFreshness(monitors?.get?.(snap.id), atMs);
+          if (snap.online && fresh("llm")) cacheStore?.record(snap, atMs);
         } catch {
           /* the cache sidecar must never break the server */
         }

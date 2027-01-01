@@ -47,8 +47,8 @@ export function createLlmHistoryTracker() {
           return;
         }
         let state = ports.get(port);
-        if (!state || state.model !== entry.modelId) {
-          state = { prev: {}, at: atMs, model: entry.modelId };
+        if (!state || state.model !== entry.modelId || state.epoch !== entry.cache?.engineEpoch) {
+          state = { prev: {}, at: atMs, model: entry.modelId, epoch: entry.cache?.engineEpoch };
           ports.set(port, state);
         }
         // Seed after a gap instead of reporting it as one interval.

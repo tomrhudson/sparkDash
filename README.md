@@ -963,3 +963,8 @@ Charts refresh once a minute while expanded and visible. Choose a model to omit
 buckets that straddle switches on a shared port. The filter applies to endpoint
 rates only. Ask and saved dashboards expose **Extended metrics** for peak power,
 CPU load, minimum headroom and the count of conflicting buckets.
+
+The endpoint section shows measured queue depth, running requests and prompt reuse.
+Model filters apply to endpoint summaries. TensorFold pool data comes from the cache
+group in existing health responses when supported. Shared-pool data is hidden during
+model filtering because it represents the whole engine. No synthetic completions are sent.

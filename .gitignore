@@ -49,3 +49,4 @@ output/playwright/
 
 config/gpu-history-long.json*
 config/metrics-history.json*
+config/cache-history.json*
