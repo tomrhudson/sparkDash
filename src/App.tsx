@@ -1,3 +1,4 @@
+import { FleetNotifications } from "./components/FleetNotifications";
 import { BenchIcon } from "./components/bench/BenchIcon";
 import { setConfiguredTimeZone } from "./shared/timeZone";
 import { lazy, Suspense, useState, useCallback, useEffect, useMemo } from "react";
@@ -178,6 +179,7 @@ function DashboardApp() {
     lastValidSnapshotAt,
     snapshotError,
     refreshInterval,
+    alerts,
     staleCollectors,
   } = useSnapshot();
   const sparks = snapSparks;
@@ -541,6 +543,7 @@ function DashboardApp() {
             <ThemeSwitch />
           </header>
           <div className={`app-content${activeId === SHOWCASE_ID ? " app-content--wide" : ""}`}>
+            <FleetNotifications snapshot={live ? alerts : undefined} />
             {askEnabled&&activeId!==ASK_ID&&<header className="ask-launch"><button type="button" className="btn btn--primary" onClick={()=>showDrawer(true)}><BoltIcon className="h-4 w-4"/>Ask sparkDash</button></header>}
             {(!isOverview || !waiting || snapshotError) && <ConnectionBanner
               connected={connected}

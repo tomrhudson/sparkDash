@@ -646,7 +646,13 @@ export interface SparkSnapshot {
 }
 
 // ─── WebSocket envelope ───────────────────────────────────
+export interface AlertSnapshot {
+  active: Array<{ key: string; ruleId: string; unitName: string; label: string; severity: "critical" | "warning" }>;
+  maintenanceUntil: number | null;
+}
+
 export interface WsSnapshot {
+  alerts?: AlertSnapshot;
   staleCollectors?: Record<string, string[]>;
   type: "snapshot";
   /** Server generation time; optional while clients and servers roll independently. */

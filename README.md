@@ -976,3 +976,15 @@ The Linux available-memory warning defaults to 3 GiB, with a fixed 1.5 GiB criti
 An explicitly linked worker uses recent increases in its online head's token counters to
 avoid false low-power findings. A rate alone cannot suppress a warning. RoCE reports
 receiver pressure separately from transport loss. These rules only interpret telemetry.
+
+### Optional fleet alerts
+
+Server alerts are off by default. Set `SPARKDASH_ALERTS=1` in the server environment to evaluate rules even with no open browser. Start with no channels and review the active alerts. Overview continues to show immediate GPU throttle warnings independently. Host, disk, tailnet, link speed, concurrency and RoCE pressure notifications start disabled to limit overlap with existing monitoring.
+
+In **Settings → Alerts**, the tab count and desktop notifications are separate browser opt-ins. Leave one dashboard tab open for desktop delivery. Opening a tab or reconnecting sets a baseline without replaying active alerts.
+
+To edit rules, manage channels or pause LLM alerts, supply a separate random `SPARKDASH_ALERT_ADMIN_TOKEN` in the server environment and enter it over a trusted HTTPS connection. Keep it out of source control. The dashboard sends it only on alert writes in the `X-SparkDash-Alert-Admin` header. Without this token configured the administration API is read-only. Save alert changes with the dedicated button. New channels start disabled. Enter a trusted ntfy, Gotify, Discord, Slack or generic webhook URL. Use HTTPS. Destinations can reach private networks and notifications can include unit names and health details. The API masks stored URLs and keeps them in the encrypted secrets store. Protect its key and the config volume.
+
+Alerts wait for a sustained condition and a sustained recovery. A conflicting unified memory reading must persist for two minutes. LLM downtime defaults to three minutes. The 15-minute pause affects LLM notifications across the fleet only, expires automatically and ends on server restart. It never switches models. The authenticated API accepts a whole number from 0 (resume) to 60 minutes via `PUT /api/alerts/maintenance`.
+
+Inspect active, pending and recent state with `GET /api/alerts` and rule settings with `GET /api/alerts/config`. The server persists firing state and channel metadata in `config/alerts.json` (override with `ALERTS_JSON_PATH`). To stop evaluation and delivery, remove the enable flag and restart the server.
