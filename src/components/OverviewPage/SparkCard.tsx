@@ -10,8 +10,13 @@ import { Tag } from "../ui/Tag";
 import { HealthChips, worstSeverity } from "../ui/HealthFindings";
 import { AppLink } from "../ui/AppLink";
 import { idToPath } from "../../constants";
-import { VramBreakdownBar } from "../ui/VramBreakdownBar";
-import { computeVramBreakdown, type VramBreakdownContext } from "../../shared/vramBreakdown";
+import { MemoryConflictNotice, VramBreakdownBar } from "../ui/VramBreakdownBar";
+import {
+  computeVramBreakdown,
+  unifiedMemoryConflict,
+  unifiedVramConflict,
+  type VramBreakdownContext,
+} from "../../shared/vramBreakdown";
 import { ImageIcon, PowerOnIcon } from "../ui/icons";
 import { formatCtx } from "./fleetStats";
 import { ModelLauncher } from "./ModelLauncher";
@@ -101,6 +106,9 @@ function SparkCardImpl({
   const memTotal = gpu?.vram?.total ?? um?.total ?? 0;
   const memAvail = gpu?.vram?.available ?? um?.available ?? 0;
   const breakdown = gpu && vramContext ? computeVramBreakdown(gpu.vram, gpu.processes, vramContext) : null;
+  const plainConflict = !breakdown && spark.kind !== "host"
+    ? unifiedMemoryConflict(um) ?? unifiedVramConflict(gpu?.vram)
+    : null;
   const throttle = gpu?.throttle;
   const slowed = !!(throttle?.thermal || throttle?.hwSlowdown);
   const hot = slowed || tempRaw >= 80;
@@ -268,9 +276,10 @@ function SparkCardImpl({
                   caption={memTotal > 0 ? `${fmtStorage(memUsed, false)} / ${fmtStorage(memTotal, true)}` : "—"}
                   pct={memPct}
                   color={memColor}
-                  sub={memTotal > 0 && memAvail > 0 ? { label: "Available", value: formatMb(memAvail) } : null}
+                  sub={!plainConflict && memTotal > 0 && memAvail > 0 ? { label: "Available", value: formatMb(memAvail) } : null}
                 />
               )}
+              {plainConflict && <MemoryConflictNotice conflict={plainConflict} />}
               <Bar label="GPU" caption={`${Math.round(usage)}%`} pct={usage} color={ringColor} />
               {spark.kind === "host" && spark.metrics.ram?.total ? (
                 <Bar

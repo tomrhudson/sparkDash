@@ -229,6 +229,7 @@ export function SparkPage({
               <GpuPanel
                 gpu={metrics.gpu}
                 vramContext={showVramBreakdown ? vramContextFor(spark, fleet) : null}
+                unifiedPool={spark.kind !== "host"}
                 sparkId={spark.id}
                 temperatureUnit={temperatureUnit}
                 chip={spark.hardware.gpuChip}

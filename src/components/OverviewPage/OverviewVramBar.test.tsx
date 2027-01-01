@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OverviewPage } from "./OverviewPage";
+import { UnifiedMemoryPanel } from "../SparkPage/UnifiedMemoryPanel";
 import { MetricBar } from "../ui/MetricBar";
 import { render } from "../../testing/render";
 import { makeSpark } from "../../testing/fixtures";
@@ -56,6 +57,37 @@ function availableStat(card: HTMLElement) {
 }
 
 describe("Overview VRAM bar", () => {
+  it.each([
+    [32, 24, 16, "uncertain", "text-warning"],
+    [45, 9, 3, "critical", "text-danger"],
+  ] as const)("flags the same conflict on both views with %i GB of GPU use", (gpuGB, availableGB, remainderGB, tone, color) => {
+    const spark = spark1();
+    const gpu = spark.metrics.gpu!;
+    const um = spark.metrics.unifiedMemory!;
+    const used = gpuGB * 1024;
+    const available = availableGB * 1024;
+    const total = 48 * 1024;
+    gpu.vram = { used, available, total, percentage: Math.round(100 * used / total) };
+    Object.assign(um, { ...gpu.vram, gpuUsed: used, cpuUsed: 0, oomRisk: gpuGB === 45 ? "high" : "medium" });
+    const overview = render(<OverviewPage sparks={[spark]} />).container;
+    const detail = render(<UnifiedMemoryPanel um={um} gpu={gpu} llm={spark.metrics.llm} />).container;
+    for (const view of [overview, detail]) {
+      const header = view.querySelector<HTMLElement>("[data-headroom]")!;
+      expect(header.textContent).toBe("Headroom uncertain");
+      expect(header.dataset.headroom).toBe(tone);
+      expect(header.className).toContain(color);
+      expect(view.textContent).toContain(`Linux estimates ${availableGB}.0 GB available`);
+      expect(view.textContent).toContain(`usage leaves ${remainderGB}.0 GB`);
+      expect(view.textContent).not.toContain("Plenty of headroom");
+      expect(view.textContent).not.toContain(`${availableGB}.0 GB free`);
+      expect(view.textContent).not.toContain(`Free ${remainderGB}.0 GB`);
+    }
+    expect(detail.querySelector(".sp-seg--free")).toBeNull();
+    const plain = render(<OverviewPage sparks={[spark]} showVramBreakdown={false} />).container;
+    expect(plain.textContent).toContain("Headroom uncertain");
+    expect(availableStat(cards(plain)[0])).toBeUndefined();
+  });
+
   it("is the breakdown by default: spark-1 shows engine + system and amber headroom", () => {
     const { container } = render(<OverviewPage sparks={[spark1()]} />);
     const card = cards(container)[0];

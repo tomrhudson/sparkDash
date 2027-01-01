@@ -1,6 +1,7 @@
 import { resolveSparkRole } from "../api/sparkRole";
 import type { LlmMetrics, SparkRole } from "../api/types";
 import { backendLabel } from "./llmBackends.js";
+import { formatMb } from "./formatBytes";
 import { makeHeadResolver, usableHead, type HeadResolver } from "./sparkHead";
 
 /**
@@ -18,7 +19,7 @@ import { makeHeadResolver, usableHead, type HeadResolver } from "./sparkHead";
 /** GB10 shares one pool between CPU and GPU; a discrete card has its own VRAM. */
 export type MemoryModel = "unified" | "discrete";
 
-export type HeadroomTone = "ok" | "low" | "critical";
+export type HeadroomTone = "ok" | "low" | "critical" | "uncertain";
 
 /**
  * Free memory below which the headroom turns amber (`low`) or red (`critical`),
@@ -53,12 +54,12 @@ export function headroomTone(freeMB: number, model: MemoryModel): HeadroomTone {
  * amber "fine" next to an amber "low" says nothing.
  */
 export function headroomMiniStatTone(tone: HeadroomTone): "default" | "warning" | "danger" {
-  return tone === "critical" ? "danger" : tone === "low" ? "warning" : "default";
+  return tone === "critical" ? "danger" : tone === "ok" ? "default" : "warning";
 }
 
 /** Text colour class for a headroom figure (neutral while there is room). */
 export function headroomTextClass(tone: HeadroomTone): string {
-  return tone === "critical" ? "text-danger" : tone === "low" ? "text-warning" : "text-text";
+  return tone === "critical" ? "text-danger" : tone === "ok" ? "text-text" : "text-warning";
 }
 
 // ─── Is the GPU serving an LLM? ──────────────────────────
@@ -198,8 +199,9 @@ export interface VramBreakdown {
   usedMB: number;
   /** Left to right, zero-sized ones dropped. Free is the bar's track. */
   segments: VramSegment[];
-  /** Headroom: what a new allocation can still get. */
-  freeMB: number;
+  /** Withhold a single headroom figure when the readings disagree. */
+  freeMB: number | null;
+  conflict: MemoryConflict | null;
   tone: HeadroomTone;
   engine: VramEngineInfo | null;
   /** CPU-side use of a unified pool; null on a discrete card. */
@@ -212,6 +214,48 @@ export interface VramBreakdown {
 
 const finite = (n: unknown): number | null =>
   typeof n === "number" && Number.isFinite(n) ? n : null;
+
+export interface MemoryConflict {
+  availableMB: number;
+  remainderMB: number;
+  tone: "uncertain" | "critical";
+}
+
+/**
+ * Linux estimates available memory independently of GPU accounting. The
+ * collector rounds total, available and the CPU residual to whole MB, so a
+ * 1 MB difference is expected. Missing usage can explain a gap, never an excess.
+ */
+export function unifiedMemoryConflict(um: UnifiedMemoryLike | null): MemoryConflict | null {
+  if (!um || !Number.isFinite(um.total) || um.total <= 0) return null;
+  const availableMB = finite(um.available);
+  if (availableMB == null) return null;
+  const gpu = finite(um.gpuUsed);
+  const cpu = finite(um.cpuUsed);
+  const remaining = um.total - Math.max(0, gpu ?? 0) - Math.max(0, cpu ?? 0);
+  const difference = availableMB - remaining;
+  if (Math.abs(difference) <= 1) return null;
+  if (difference < 0 && (gpu == null || cpu == null)) return null;
+  const remainderMB = Math.max(0, remaining);
+  return {
+    availableMB,
+    remainderMB,
+    tone: Math.min(availableMB, remainderMB) < HEADROOM_THRESHOLDS_MB.unified.critical
+      ? "critical" : "uncertain",
+  };
+}
+
+/** A GPU poll on a Spark has no CPU reading. Keep it separate from the memory poll. */
+export function unifiedVramConflict(vram: VramLike | null | undefined, total = vram?.total) {
+  if (!vram || !total) return null;
+  return unifiedMemoryConflict({ total, gpuUsed: vram.used, available: vram.available });
+}
+
+export function describeMemoryConflict({ availableMB, remainderMB }: MemoryConflict): string {
+  // A small discrepancy can round to the same tenth of a GB on both sides.
+  const format = formatMb(availableMB) === formatMb(remainderMB) ? (mb: number) => `${mb} MB` : formatMb;
+  return `Linux estimates ${format(availableMB)} available. Reported usage leaves ${format(remainderMB)}.`;
+}
 
 function hasProcesses(processes: readonly GpuProcessLike[] | null | undefined): boolean {
   return Array.isArray(processes) && processes.length > 0;
@@ -256,17 +300,20 @@ export function computeVramBreakdown(
   let gpuUsedMB: number;
   let systemMB: number | null;
   let freeMB: number;
+  let conflict: MemoryConflict | null = null;
   if (um && umTotal > 0 && [um.gpuUsed, um.cpuUsed, um.available].some(Number.isFinite)) {
     gpuUsedMB = Math.max(0, finite(um.gpuUsed) ?? 0);
     systemMB = Math.max(0, finite(um.cpuUsed) ?? 0);
     freeMB = Math.max(0, finite(um.available) ?? totalMB - gpuUsedMB - systemMB);
+    conflict = unifiedMemoryConflict(um);
   } else {
     gpuUsedMB = Math.max(0, finite(vram?.used) ?? 0);
     systemMB = null;
-    freeMB =
-      ctx.model === "unified"
-        ? Math.max(0, finite(vram?.available) ?? totalMB - gpuUsedMB)
-        : Math.max(0, totalMB - gpuUsedMB);
+    freeMB = Math.max(0, totalMB - gpuUsedMB);
+    if (ctx.model === "unified") {
+      freeMB = Math.max(0, finite(vram?.available) ?? freeMB);
+      conflict = unifiedVramConflict(vram, totalMB);
+    }
   }
 
   const largest = ctx.serving && gpuUsedMB > 0 ? largestProcess(processes) : null;
@@ -298,8 +345,9 @@ export function computeVramBreakdown(
     totalMB,
     usedMB: gpuUsedMB + (systemMB ?? 0),
     segments: segments.filter((s) => s.mb > 0),
-    freeMB,
-    tone: headroomTone(freeMB, ctx.model),
+    freeMB: conflict ? null : freeMB,
+    conflict,
+    tone: conflict?.tone ?? headroomTone(freeMB, ctx.model),
     engine,
     systemMB,
     otherMB,
@@ -324,7 +372,7 @@ export function legendItems(b: VramBreakdown): Array<{ key: VramSegmentKey | "fr
   const items: Array<{ key: VramSegmentKey | "free"; label: string; gb: string }> = b.segments
     .filter((s) => gbNumber(s.mb) !== "0.0")
     .map((s) => ({ key: s.key, label: SEGMENT_LABELS[s.key], gb: gbNumber(s.mb) }));
-  items.push({ key: "free", label: "Free", gb: gbNumber(b.freeMB) });
+  if (b.freeMB != null) items.push({ key: "free", label: "Free", gb: gbNumber(b.freeMB) });
   return items;
 }
 
@@ -332,8 +380,9 @@ export function kvNearlyFull(b: VramBreakdown): boolean {
   return b.kv?.usage != null && b.kv.usage >= KV_NEARLY_FULL;
 }
 
-/** One plain sentence on what the numbers mean. */
+/** A short explanation of the readings. */
 export function verdict(b: VramBreakdown): string {
+  if (b.conflict) return describeMemoryConflict(b.conflict);
   if (b.tone !== "ok") {
     const lead = b.tone === "critical" ? "Very low headroom" : "Low headroom";
     return b.model === "unified"
