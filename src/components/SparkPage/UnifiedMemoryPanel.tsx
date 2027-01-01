@@ -36,6 +36,9 @@ export function UnifiedMemoryPanel({ um, gpu, llm, className }: UnifiedMemoryPan
 
   const used = um?.used ?? 0;
   const pct = um?.percentage ?? 0;
+  const bandwidth = um?.bandwidth;
+  const showBandwidth = bandwidth && Number.isFinite(bandwidth.current) &&
+    bandwidth.current > 0 && Number.isFinite(bandwidth.peak);
   const processes = gpu?.processes ?? [];
 
   return (
@@ -79,9 +82,9 @@ export function UnifiedMemoryPanel({ um, gpu, llm, className }: UnifiedMemoryPan
                 {um.oomRisk === "high" ? "OOM risk: high" : "Memory pressure"}
               </Tag>
             )}
-            {um && um.bandwidth.current > 0 && (
+            {showBandwidth && (
               <Tag title="GPU memory bandwidth (nvidia-smi dmon)">
-                {um.bandwidth.current.toFixed(1)} / {um.bandwidth.peak} GB/s
+                {bandwidth.current.toFixed(1)} / {bandwidth.peak} GB/s
               </Tag>
             )}
           </div>

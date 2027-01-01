@@ -137,7 +137,10 @@ export function SparkPage({
   const primaryPort = llmPorts[0];
   const extraPorts = llmPorts.slice(1);
   const unified = metrics.unifiedMemory;
-  const showUnified = spark.kind !== "host" && unified != null && unified.total > 0;
+  // Without a CPU/GPU split, keep the GPU panel's shared VRAM fallback visible.
+  const showUnified = spark.kind !== "host" && unified != null &&
+    Number.isFinite(unified.total) && unified.total > 0 &&
+    Number.isFinite(unified.gpuUsed) && Number.isFinite(unified.cpuUsed);
 
   const renderLlmPanel = (port: number, portIndex: number, className?: string) => {
     const llmMetrics = metrics.llm?.[portIndex] ?? null;

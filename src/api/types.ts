@@ -364,10 +364,10 @@ export interface UnifiedMemoryMetrics {
   available: number;
   percentage: number;
   oomRisk: "low" | "medium" | "high";
-  bandwidth: {
+  bandwidth?: {
     current: number;
     peak: number;
-  };
+  } | null;
 }
 
 // ─── LLM metrics ─────────────────────────────────────────
