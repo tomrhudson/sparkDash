@@ -50,3 +50,14 @@ test("timeZone follows the browser by default, accepts IANA names and drops anyt
   assert.equal(updateSettings({ timeZone: "x".repeat(80) }).timeZone, "");
   assert.equal(updateSettings({ timeZone: "" }).timeZone, "");
 });
+
+test("health thresholds are validated together and survive a reload", () => {
+  fs.writeFileSync(process.env.SETTINGS_JSON_PATH, "{}");
+  assert.equal(loadSettings().healthTempWarnC, 85);
+  updateSettings({healthTempWarnC: 76, healthTempCriticalC: 85, healthMemWarnGb: 5});
+  assert.throws(() => updateSettings({healthTempWarnC: 85}));
+  assert.throws(() => updateSettings({healthMemWarnGb: 1.5}));
+  assert.throws(() => updateSettings({healthTempCriticalC: "hot"}));
+  assert.equal(loadSettings().healthMemWarnGb, 5);
+  assert.equal(loadSettings().healthTempWarnC, 76);
+});

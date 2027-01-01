@@ -405,6 +405,11 @@ function startMonitor(spark) {
     // Worker derived label: resolve a head id to its live LLM model id.
     // Returns null when the head is unknown/offline/model-less so workers
     // never display a stale model. Display-only; never writes to config.
+    resolveHeadLlmProgressAt: (headId) => monitors.get(headId)?.headLlmProgressAt() ?? null,
+    healthThresholds: () => {
+      const s = getSettings();
+      return { warnC: s.healthTempWarnC, criticalC: s.healthTempCriticalC, memWarnMb: s.healthMemWarnGb * 1024 };
+    },
     resolveHeadModelId: (headId) => monitors.get(headId)?.headLlmModelId() ?? null,
     // Settings → Poll interval drives the collectors, not just the broadcast.
     pollIntervalMs: getSettings().pollIntervalMs,

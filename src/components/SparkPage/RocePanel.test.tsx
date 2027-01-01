@@ -104,3 +104,10 @@ describe("RocePanel", () => {
     expect(pfcLabel(device({ qos: null }))).toBeNull();
   });
 });
+
+it("distinguishes receiver pressure from rising packet loss", () => {
+  const summary = roceSummary([device({loss:{rising:[], streak:0}, pressure:{rising:["rnr_nak_retry_err"], streak:3}})]);
+  expect(summary.text).toContain("receiver pressure");
+  expect(summary.text).not.toContain("loss rising");
+  expect(summary.tone).toBe("warn");
+});

@@ -6,11 +6,11 @@ import { Tag } from "../ui/Tag";
 import { formatBytesPerSec } from "../../shared/formatBytes";
 
 /** Counters worth showing, in this order; the rest stay in the API. */
-export const ROCE_COUNTER_ROWS: { key: string; label: string; loss?: boolean }[] = [
-  { key: "out_of_buffer", label: "Out of buffer", loss: true },
+export const ROCE_COUNTER_ROWS: { key: string; label: string; loss?: boolean; pressure?: boolean }[] = [
+  { key: "out_of_buffer", label: "Out of buffer", pressure: true },
   { key: "packet_seq_err", label: "Packet sequence errors", loss: true },
   { key: "local_ack_timeout_err", label: "Local ACK timeouts", loss: true },
-  { key: "rnr_nak_retry_err", label: "RNR NAK retries", loss: true },
+  { key: "rnr_nak_retry_err", label: "RNR NAK retries", pressure: true },
   { key: "implied_nak_seq_err", label: "Implied NAK errors", loss: true },
   { key: "req_transport_retries_exceeded", label: "Transport retries exceeded", loss: true },
   { key: "rx_icrc_encapsulated", label: "ICRC errors", loss: true },
@@ -75,6 +75,7 @@ function PortRow({ d }: { d: RoceDevice }) {
         {d.flowControl && (d.flowControl.rx || d.flowControl.tx) && (
           <Tag title="Global pause (ethtool -a)">pause {d.flowControl.rx ? "rx" : ""}{d.flowControl.rx && d.flowControl.tx ? "/" : ""}{d.flowControl.tx ? "tx" : ""}</Tag>
         )}
+        {Boolean(d.pressure?.rising.length) && <Tag tone="warn" title={d.pressure?.rising.join(", ")}>receiver pressure</Tag>}
         {lossRising && <Tag tone="warn" title={d.loss.rising.join(", ")}>loss rising</Tag>}
       </div>
       {dscp && <div className="sp-muted mono sp-roce-port__dscp">{dscp}</div>}
@@ -85,7 +86,7 @@ function PortRow({ d }: { d: RoceDevice }) {
             {ROCE_COUNTER_ROWS.filter((r) => d.counters[r.key] != null).map((r) => {
               const delta = d.deltas[r.key] ?? 0;
               return (
-                <tr key={r.key} className={r.loss && delta > 0 ? "is-rising" : ""}>
+                <tr key={r.key} className={(r.loss || r.pressure) && delta > 0 ? "is-rising" : ""}>
                   <td>{r.label}</td>
                   <td className="mono">{n(d.counters[r.key])}</td>
                   <td className="mono sp-muted">{delta > 0 ? `+${delta.toLocaleString()}` : ""}</td>
@@ -121,6 +122,7 @@ function readOpen(): boolean {
 export function roceSummary(devices: RoceDevice[]): { text: string; tone: "good" | "warn" | "bad" | "neutral" } {
   const up = devices.filter((d) => d.active);
   const down = devices.filter((d) => d.everActive && !d.active);
+  const pressure = devices.some(d => d.pressure?.rising.length);
   const lossy = devices.filter((d) => d.loss.rising.length > 0);
   const speeds = [...new Set(up.map((d) => d.speedMbps ?? (d.rateGbps != null ? d.rateGbps * 1000 : null)).filter((v): v is number => v != null))];
   const pfcKnown = devices.filter((d) => d.qos?.pfcPriorities != null);
@@ -129,9 +131,10 @@ export function roceSummary(devices: RoceDevice[]): { text: string; tone: "good"
     `${up.length}/${devices.length} up`,
     speeds.length > 0 ? speeds.map((v) => `${v / 1000} Gb/s`).join(" / ") : null,
     pfcKnown.length > 0 ? (pfcOn === 0 ? "PFC off" : `PFC on (${pfcOn}/${pfcKnown.length})`) : null,
+    pressure ? "receiver pressure" : null,
     lossy.length > 0 ? "loss rising" : down.length > 0 ? `${down.length} down` : "no loss",
   ].filter(Boolean);
-  return { text: parts.join(" · "), tone: down.length > 0 ? "bad" : lossy.length > 0 ? "warn" : up.length === devices.length ? "good" : "neutral" };
+  return { text: parts.join(" · "), tone: down.length > 0 ? "bad" : lossy.length > 0 || pressure ? "warn" : up.length === devices.length ? "good" : "neutral" };
 }
 
 /** RoCE / RDMA ports of a unit (shown only when it has RDMA devices). Collapsed by default. */

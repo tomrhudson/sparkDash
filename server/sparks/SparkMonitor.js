@@ -95,6 +95,7 @@ const HEALTH_LABELS = {
   concurrency: "Model concurrency",
   "link-speed": "Network link speed",
   "roce-link": "RoCE link",
+  "roce-pressure": "RoCE receiver pressure",
   "roce-loss": "RoCE packet loss",
 };
 
@@ -117,7 +118,8 @@ export class SparkMonitor {
     /** @type {boolean | null} null until the first successful GPU sample. */
     this._prevThermal = null;
     /** Health rules + their sample-streak state; findings go out in snapshot().health. */
-    this._healthEval = new HealthEvaluator();
+    this._healthEval = new HealthEvaluator({ thresholds: options.healthThresholds, now: () => this._healthNow() });
+    this._resolveHeadLlmProgressAt = options.resolveHeadLlmProgressAt;
     this._health = [];
     this._prevHealthIds = null;
     // Resolver for worker derived label: maps a head spark id to its live
@@ -721,6 +723,23 @@ export class SparkMonitor {
     );
   }
 
+  headLlmProgressAt() {
+    if (!this.online || !this._llmMonitoringEnabled()) return null;
+    return this._healthEval.llmProgressAt ?? null;
+  }
+
+  /** A worker without local probes uses only its explicitly configured head. */
+  _headLlmProgressAt() {
+    const role = this.spark.role || (this.spark.workerNode ? "worker" : "standalone");
+    const headId = this.spark.workerHeadId;
+    if (role !== "worker" || this._llmMonitoringEnabled() || !headId || headId === this.spark.id) return null;
+    try {
+      return this._resolveHeadLlmProgressAt?.(headId) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Re-run the health rules, emit events for changes (never for the first baseline). */
   _updateHealth(domain = "other") {
     try {
@@ -732,6 +751,7 @@ export class SparkMonitor {
           network: this._metrics.network,
           roce: this._metrics.roce,
           llm: this._metrics.llm,
+          headLlmProgressAt: this._headLlmProgressAt(),
         },
         domain
       );

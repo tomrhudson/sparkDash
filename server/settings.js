@@ -57,6 +57,9 @@ const DEFAULTS = Object.freeze({
    */
   prometheusExport: false,
   metricsHistory: false,
+  healthTempWarnC: 85,
+  healthTempCriticalC: 90,
+  healthMemWarnGb: 3,
 });
 
 const POLL_INTERVAL_MIN_MS = 500;
@@ -88,8 +91,16 @@ function _whitelist(obj) {
 /** @type {typeof DEFAULTS} */
 let _settings = { ...DEFAULTS };
 
+function validThresholds({healthTempWarnC: warn, healthTempCriticalC: critical, healthMemWarnGb: memory}) {
+  return [warn, critical, memory].every(Number.isFinite) &&
+    warn >= 40 && critical <= 110 && warn < critical && memory > 1.5 && memory <= 64;
+}
+
 function _clampSettings(settings) {
   const s = { ...settings };
+  if (!validThresholds(s)) {
+    for (const key of ["healthTempWarnC", "healthTempCriticalC", "healthMemWarnGb"]) s[key] = DEFAULTS[key];
+  }
   // Clamp poll interval to a sane range (a huge value would overflow setInterval to 1 ms).
   if (typeof s.pollIntervalMs !== "number" || !Number.isFinite(s.pollIntervalMs)) {
     s.pollIntervalMs = DEFAULTS.pollIntervalMs;
@@ -170,6 +181,9 @@ export function getSettings() {
  * @returns {typeof DEFAULTS}
  */
 export function updateSettings(patch) {
+  if (!validThresholds({..._settings, ..._whitelist(patch)})) {
+    throw new Error("Enter GPU temperatures from 40 to 110 °C with warning below critical, and memory above 1.5 up to 64 GiB.");
+  }
   const merged = _clampSettings({ ..._settings, ..._whitelist(patch) });
   _settings = merged;
   saveSettings();
