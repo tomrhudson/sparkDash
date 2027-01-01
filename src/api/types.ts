@@ -646,6 +646,7 @@ export interface SparkSnapshot {
 
 // ─── WebSocket envelope ───────────────────────────────────
 export interface WsSnapshot {
+  staleCollectors?: Record<string, string[]>;
   type: "snapshot";
   /** Server generation time; optional while clients and servers roll independently. */
   generatedAt?: number;
@@ -727,6 +728,7 @@ export interface Settings {
   showVramBreakdown: boolean;
   /** Serve GET /metrics in Prometheus text format. Off by default (404 when off). */
   prometheusExport: boolean;
+  metricsHistory?: boolean;
 }
 
 export interface SparksListResponse {

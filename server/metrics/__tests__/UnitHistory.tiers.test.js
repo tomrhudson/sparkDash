@@ -808,3 +808,18 @@ test("unit history includes completed prefill when the live poll missed it", () 
   assert.equal(extractSample(snap)[llmKey(8888, "prefillTps")], 40000);
   assert.equal(extractSample(snap)[llmKey(8888, "genTps")], 400);
 });
+
+test("models follow the port across switch, mixed buckets and restart", (t) => {
+  const tiersFile = path.join(tmpDir(t), "tiers.json");
+  const s = store({ tiersFile });
+  for (const [minute, model] of [[0, "A"], [5, "A"], [6, "B"], [10, "B"]]) {
+    s.setNow(T0 + minute * MINUTE);
+    s.recordSample([{ id: "unit", llmPorts: [8901], models: [[8901, model]], values: { [llmKey(8901, "genTps")]: 25 } }]);
+  }
+  s.stop();
+  const restored = store({ tiersFile, at: T0 + 11 * MINUTE });
+  const endpoint = restored.query("unit", "1h").llm[0];
+  assert.deepEqual(endpoint.points.map(p => p.model ?? (p.mixed && "mixed")), ["A", "mixed", "B"]);
+  assert.deepEqual(endpoint.changes, [{ t: T0 + 6 * MINUTE, model: "B" }]);
+  assert.equal(restored.query("unit", "30d").llm[0].points[0].mixed, true);
+});

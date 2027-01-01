@@ -15,7 +15,8 @@ describe("Private views", () => {
     );
     const { container } = render(<Visuals fields={fields} panels={panels} wide={[]} />);
     await flush();
-    expect(container.querySelectorAll("article")).toHaveLength(8);
+    expect(fields).toContain("metricsHistory");
+    expect(container.querySelectorAll("article")).toHaveLength(fields.length);
     for (const f of fields) expect(container.textContent).toContain(f + " 49°C <b>");
     expect(container.querySelector("b")).toBeNull();
   });

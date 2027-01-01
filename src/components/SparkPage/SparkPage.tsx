@@ -19,7 +19,11 @@ import { UnifiedMemoryPanel } from "./UnifiedMemoryPanel";
 import "../../styles/spark.css";
 import { vramContextFor } from "../../shared/vramBreakdown";
 
+import { HistoryPanel } from "./HistoryPanel";
+
 interface SparkPageProps {
+  metricsHistory?: boolean;
+  staleCollectors?: string[];
   spark: SparkSnapshot;
   /** Every unit's snapshot — lets a worker find its head's LLM endpoint. */
   fleet?: SparkSnapshot[];
@@ -48,6 +52,7 @@ export function SparkPage({
   temperatureUnit,
   benchShareImage = false,
   showVramBreakdown = true,
+  metricsHistory, staleCollectors,
   onEdit,
 }: SparkPageProps) {
   const { metrics } = spark;
@@ -221,6 +226,8 @@ export function SparkPage({
       <SparkHeader spark={spark} onEdit={onEdit} />
       {/* Mobile-only action row (Update Hermes / Edit / Power) — desktop keeps them in the header. */}
       <SparkActions spark={spark} onEdit={onEdit} className="sp-mobile-actions flex sm:hidden" />
+      {staleCollectors?.length ? <p role="status" className="text-amber-400 text-xs">Stale telemetry · {staleCollectors.join(", ")}</p> : null}
+      {metricsHistory && <HistoryPanel key={spark.id} id={spark.id} temperatureUnit={temperatureUnit} />}
       {spark.online ? <HealthList findings={spark.health} /> : null}
 
       {(

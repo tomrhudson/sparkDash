@@ -332,6 +332,12 @@ export function SettingsDialog({ open, onClose, onSaved }: SettingsDialogProps) 
                 onChange={(v) => update({ showVramBreakdown: v })}
               />
               <ToggleRow
+                title="Extended metrics history"
+                help="Keep up to 30 days of system metrics, endpoint rates and model changes on this server. Disabling stops collection and retains existing files."
+                checked={Boolean(settings.metricsHistory)}
+                onChange={(v) => update({ metricsHistory: v })}
+              />
+              <ToggleRow
                 title="Prometheus metrics"
                 help={`Serves every unit's metrics for Prometheus / Grafana to scrape at ${window.location.origin}/metrics. Off by default.`}
                 checked={Boolean(settings.prometheusExport)}

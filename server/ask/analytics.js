@@ -311,6 +311,24 @@ export function query(src, { fields, hours, node }, now = Date.now()) {
           ];
         }),
       ),
+    metricsHistory: () => {
+      const columns = ["Node", "Peak GPU W", "Low headroom MB", "Peak CPU %", "Conflicting buckets"];
+      if (!src.metricsHistoryEnabled?.()) return table(columns, [], "Extended history is disabled.");
+      const range = hours <= 1 ? "1h" : hours <= 6 ? "6h" : hours <= 24 ? "24h" : hours <= 168 ? "7d" : "30d";
+      const rows = nodes.map((s) => {
+        const { points } = src.gpu.query(s.id, range, now);
+        const recent = points.filter(p => p.t >= now - hours * 3600000);
+        const extremum = (field, stat, fn) => {
+          const values = recent.map(p => p[field]?.[stat]).filter(Number.isFinite);
+          return values.length ? fmt(fn(...values)) : "—";
+        };
+        const conflicts = recent.filter(p => p.memConflict).length;
+        return [s.name, extremum("gpuPower", "max", Math.max),
+          conflicts ? "Uncertain" : extremum("memFreeMB", "min", Math.min),
+          extremum("cpuUtil", "max", Math.max), String(conflicts)];
+      });
+      return table(columns, rows, "Recorded buckets only. Missing readings are excluded.");
+    },
     gpuHistory: () => gpuPanel(nodes, src.gpu, src.rollups, hours, now),
     modelStatus: () =>
       table(

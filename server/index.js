@@ -467,7 +467,7 @@ try {
   ask = registerAsk(app, {
     nodes: orderedSnapshots,
     success: id => monitors.get(id)?.lastSuccess(),
-    gpu: gpuHistory, energy: fleetEnergyTracker, tokens: llmTokenLedger, events: eventLog,
+    metricsHistoryEnabled, gpu: gpuHistory, energy: fleetEnergyTracker, tokens: llmTokenLedger, events: eventLog,
     decode: decodeBenchManager, prefill: prefillBenchManager, quality: qualityBenchManager,
     tool: toolEvalStore,
     busy: () => activeBenchJobCount() > 0 || registry.sparkIds.some(id =>
