@@ -250,6 +250,44 @@ describe("computeVramBreakdown", () => {
     expect(b.segments).toEqual([{ key: "engine", mb: 101_008 }]);
   });
 
+  it("uses GPU usage and headroom when unifiedMemory reports only the pool total", () => {
+    const b = computeVramBreakdown(SPARK1_VRAM, SPARK1_PROCS, {
+      model: "unified",
+      unified: { total: SPARK1_UM.total },
+      serving: true,
+    });
+    expect(b).toMatchObject({
+      usedMB: 101_008,
+      systemMB: null,
+      freeMB: 7_412,
+      tone: "low",
+      segments: [{ key: "engine", mb: 101_008 }],
+    });
+  });
+
+  it("keeps the unified total when only the GPU supplies usable readings", () => {
+    const b = computeVramBreakdown({ ...SPARK1_VRAM, total: 0 }, [], {
+      model: "unified",
+      unified: { total: SPARK1_UM.total, gpuUsed: NaN, available: Infinity },
+      serving: false,
+    });
+    expect(b).toMatchObject({ totalMB: 124_610, usedMB: 101_008, freeMB: 7_412 });
+  });
+
+  it.each([
+    [{ gpuUsed: 0 }, { usedMB: 0, freeMB: 124_610 }],
+    [{ available: 0 }, { freeMB: 0, tone: "critical" }],
+    [{ cpuUsed: 8_000 }, { systemMB: 8_000, usedMB: 8_000, freeMB: 116_610 }],
+    [{ gpuUsed: 90_000, cpuUsed: 10_000 }, { usedMB: 100_000, freeMB: 24_610 }],
+  ])("keeps partial unified readings %o separate from the GPU sample", (readings, expected) => {
+    const b = computeVramBreakdown(SPARK1_VRAM, [], {
+      model: "unified",
+      unified: { total: SPARK1_UM.total, ...readings },
+      serving: false,
+    });
+    expect(b).toMatchObject(expected);
+  });
+
   it("never gives the engine more than is in use, and needs a total", () => {
     const b = computeVramBreakdown({ used: 4_000, total: 8_000, available: 4_000 }, [
       { pid: 1, name: "x", vramMB: 6_000 },

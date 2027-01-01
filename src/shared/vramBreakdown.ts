@@ -141,9 +141,9 @@ export interface GpuProcessLike {
 
 export interface UnifiedMemoryLike {
   total: number;
-  gpuUsed: number;
-  cpuUsed: number;
-  available: number;
+  gpuUsed?: number;
+  cpuUsed?: number;
+  available?: number;
 }
 
 export interface VramLike {
@@ -232,7 +232,8 @@ function largestProcess(processes: readonly GpuProcessLike[] | null | undefined)
  *
  * - Unified (GB10): the bar is the whole pool (`unifiedMemory.total`); GPU use
  *   is `unifiedMemory.gpuUsed`, the CPU side `cpuUsed`, headroom `available`
- *   (MemAvailable). Without `unifiedMemory` it falls back to `vram`.
+ *   (MemAvailable). If the pool reports only capacity, use `vram` for usage
+ *   and headroom. Keep partial readings together because the samples can differ.
  * - Discrete: the bar is the card's VRAM; headroom is total − used (the host
  *   collector fills `available` with system RAM while no GPU process runs).
  * - Serving with a process list: the largest GPU process is the engine.
@@ -248,19 +249,18 @@ export function computeVramBreakdown(
   },
 ): VramBreakdown | null {
   const um = ctx.model === "unified" ? ctx.unified : null;
-  const umTotal = finite(um?.total);
-  let totalMB: number;
+  const umTotal = finite(um?.total) ?? 0;
+  const totalMB = umTotal > 0 ? umTotal : finite(vram?.total) ?? 0;
+  if (totalMB <= 0) return null;
+
   let gpuUsedMB: number;
   let systemMB: number | null;
   let freeMB: number;
-  if (um && umTotal != null && umTotal > 0) {
-    totalMB = umTotal;
+  if (um && umTotal > 0 && [um.gpuUsed, um.cpuUsed, um.available].some(Number.isFinite)) {
     gpuUsedMB = Math.max(0, finite(um.gpuUsed) ?? 0);
     systemMB = Math.max(0, finite(um.cpuUsed) ?? 0);
     freeMB = Math.max(0, finite(um.available) ?? totalMB - gpuUsedMB - systemMB);
   } else {
-    totalMB = finite(vram?.total) ?? 0;
-    if (totalMB <= 0) return null;
     gpuUsedMB = Math.max(0, finite(vram?.used) ?? 0);
     systemMB = null;
     freeMB =
