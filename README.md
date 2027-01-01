@@ -463,7 +463,7 @@ The exporter reads the snapshot sparkDash already holds, so scraping adds no SSH
 | `sparkdash_gpu_power_watts`, `sparkdash_gpu_power_limit_watts` | gauge | `gpu` | |
 | `sparkdash_gpu_memory_used_bytes`, `sparkdash_gpu_memory_total_bytes` | gauge | `gpu` | GB10: the GPU's share of / the whole unified pool |
 | `sparkdash_gpu_throttled` | gauge | `gpu`, `reason` | 1 while clocks are limited for `thermal`, `power` or `hw` |
-| `sparkdash_memory_available_bytes` | gauge | | Headroom for GPU work: unified-pool `MemAvailable` on a GB10, free VRAM on a discrete GPU |
+| `sparkdash_memory_available_bytes` | gauge | | Linux `MemAvailable` estimate for the shared pool on a GB10, free VRAM on a discrete GPU |
 | `sparkdash_cpu_utilization_ratio` | gauge | | 0–1 |
 | `sparkdash_cpu_temperature_celsius` | gauge | `sensor` | A GB10 has no CPU package sensor; `sensor="acpitz"` says it is a board zone |
 | `sparkdash_ram_used_bytes`, `sparkdash_ram_total_bytes` | gauge | | |
@@ -865,6 +865,12 @@ One `SystemCollector` path for both modes. When `spark.isLocal` is true, metrics
 Older sparkDash versions could create hundreds of SSH/PAM login sessions per minute on each remote host. [Issue #73](https://github.com/MiaAI-Lab/sparkDash/issues/73) documents the resulting session churn and observed `polkitd` memory growth. Connection reuse reduces this churn while retaining the collector refresh cadence. After updating, verify that metrics keep advancing and that new SSH authentications/PAM session opens fall after the initial connection; a new SSH client process for each collector command is still expected.
 
 If host memory remains low, compare Linux `MemAvailable` and per-process resident/swap usage. Memory retained by `polkitd` requires separate OS investigation: [polkit PR #653](https://github.com/polkit-org/polkit/pull/653) fixes a reference leak in `NoNewPrivileges` queries. Check whether your distribution's polkit package includes that fix. SSH reuse neither applies the OS patch nor releases memory already retained by another process.
+
+### Unified memory headroom
+
+Linux `MemAvailable` estimates how much memory applications can use without swapping. GPU usage and Linux memory readings can come from different moments. If reported usage plus availability differs from the pool size by more than 1 MB, sparkDash shows **Headroom uncertain**. For partial readings, only a sum above capacity triggers this warning.
+
+Hover over or focus the detailed Overview bar, or open the Spark's Unified memory panel, to compare the Linux estimate with the space left by reported usage. The warning turns red if either figure falls below 4 GB. Wait for a consistent sample before relying on the estimate for another model load. Health checks and Prometheus still use the original Linux estimate.
 
 ### Health findings
 

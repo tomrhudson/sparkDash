@@ -143,6 +143,59 @@ describe("isLlmServing / servingEndpoint", () => {
 });
 
 describe("computeVramBreakdown", () => {
+  it.each([
+    // The original conflict, then a sample where trusting Linux alone hides a critical remainder.
+    [32_768, 24_576, 16_384, "uncertain"],
+    [46_080, 9_216, 3_072, "critical"],
+    [45_056, 9_216, 4_096, "uncertain"],
+    [45_057, 9_216, 4_095, "critical"],
+    [32_768, 0, 16_384, "critical"],
+  ])("withholds free space for %i MB GPU and %i MB available", (gpuUsed, available, remainderMB, tone) => {
+    const unified = Object.freeze({ total: 49_152, gpuUsed, cpuUsed: 0, available });
+    const b = computeVramBreakdown(SPARK1_VRAM, [], { model: "unified", unified, serving: false })!;
+    expect(b).toMatchObject({
+      usedMB: gpuUsed, freeMB: null, tone,
+      conflict: { availableMB: available, remainderMB },
+    });
+    expect(legendItems(b).some((item) => item.key === "free")).toBe(false);
+    expect(verdict(b)).toContain("Linux");
+    expect(verdict(b)).not.toContain("Plenty");
+  });
+
+  it.each([-1, 0, 1])("allows %i MB of independent rounding", (delta) => {
+    const unified = { total: 49_152, gpuUsed: 32_768, cpuUsed: 8_192, available: 8_192 + delta };
+    const b = computeVramBreakdown(null, [], { model: "unified", unified, serving: false })!;
+    expect(b).toMatchObject({ freeMB: unified.available, conflict: null, tone: delta < 0 ? "low" : "ok" });
+  });
+
+  it("does not infer a conflict from missing CPU usage or combine partial samples", () => {
+    const unified = { total: 49_152, gpuUsed: 32_768, available: 7_000 };
+    const b = computeVramBreakdown(SPARK1_VRAM, [], { model: "unified", unified, serving: false })!;
+    expect(b).toMatchObject({ freeMB: 7_000, conflict: null, tone: "low" });
+  });
+
+  it("shows distinct numbers when the conflict would round to the same GB value", () => {
+    const unified = { total: 49_152, gpuUsed: 32_768, cpuUsed: 0, available: 16_386 };
+    const b = computeVramBreakdown(null, [], { model: "unified", unified, serving: false })!;
+    expect(verdict(b)).toBe("Linux estimates 16386 MB available. Reported usage leaves 16384 MB.");
+  });
+
+  it("keeps a consistent zero available reading critical and visible", () => {
+    const unified = { total: 49_152, gpuUsed: 46_080, cpuUsed: 3_072, available: 0 };
+    const b = computeVramBreakdown(null, [], { model: "unified", unified, serving: false })!;
+    expect(b).toMatchObject({ freeMB: 0, conflict: null, tone: "critical" });
+    expect(legendItems(b).at(-1)).toEqual({ key: "free", label: "Free", gb: "0.0" });
+  });
+
+  it("checks a GPU-only unified sample for overflow but leaves discrete VRAM alone", () => {
+    const vram = { used: 32_768, total: 49_152, available: 24_576 };
+    const ctx = { unified: { total: vram.total }, serving: false };
+    expect(computeVramBreakdown(vram, [], { ...ctx, model: "unified" }))
+      .toMatchObject({ freeMB: null, tone: "uncertain" });
+    expect(computeVramBreakdown(vram, [], { ...ctx, model: "discrete" }))
+      .toMatchObject({ freeMB: 16_384, conflict: null, tone: "ok" });
+  });
+
   it("splits spark-1's unified pool into engine, system and free", () => {
     const b = computeVramBreakdown(SPARK1_VRAM, SPARK1_PROCS, {
       model: "unified",

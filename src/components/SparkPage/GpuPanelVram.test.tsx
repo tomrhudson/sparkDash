@@ -57,6 +57,23 @@ const ctx = (over: Partial<VramBreakdownContext>): VramBreakdownContext => ({
 });
 
 describe("GpuPanel VRAM", () => {
+  it.each([true, false])("withholds contradictory GPU-only headroom with detailed bars set to %s", (detailed) => {
+    const gpu = spark1Gpu();
+    gpu.vram = { total: 49_152, used: 46_080, available: 9_216, percentage: 94 };
+    const { container } = render(
+      <GpuPanel
+        gpu={gpu}
+        sparkId="test"
+        temperatureUnit="celsius"
+        unifiedPool
+        vramContext={detailed ? ctx({}) : null}
+      />,
+    );
+    expect(container.querySelector('[data-headroom="critical"]')?.textContent).toBe("Headroom uncertain");
+    expect(container.textContent).not.toContain("Available");
+    expect(container.textContent).not.toContain("9.0 GB free");
+  });
+
   it("draws spark-1's unified pool with the legend and the Available row toned by headroom", () => {
     const { container } = render(
       <GpuPanel

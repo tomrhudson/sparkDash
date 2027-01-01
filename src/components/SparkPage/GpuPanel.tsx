@@ -6,13 +6,14 @@ import { Ring } from "../ui/Ring";
 import { Tag, type TagTone } from "../ui/Tag";
 import { ActivityIcon } from "../ui/icons";
 import { MetricBar } from "../ui/MetricBar";
-import { VramBreakdownBar } from "../ui/VramBreakdownBar";
+import { MemoryConflictNotice, VramBreakdownBar } from "../ui/VramBreakdownBar";
 import { useMetricsHistoryTail } from "../../hooks/metricsStore";
 import { formatMb } from "../../shared/formatBytes";
 import { GpuHistoryChart, GPU_CHART_WINDOWS } from "./GpuHistoryChart";
 import {
   computeVramBreakdown,
   headroomTextClass,
+  unifiedVramConflict,
   type VramBreakdownContext,
 } from "../../shared/vramBreakdown";
 
@@ -23,6 +24,8 @@ interface GpuPanelProps {
    * headroom (Settings → Detailed VRAM breakdown). null: the plain bar.
    */
   vramContext?: VramBreakdownContext | null;
+  /** A plain GPU bar can still be showing a Spark's shared pool. */
+  unifiedPool?: boolean;
   sparkId: string;
   temperatureUnit: "celsius" | "fahrenheit";
   /** GPU chip name for the title (e.g. "GB10"). */
@@ -144,6 +147,7 @@ function GpuDeviceRow({
 export function GpuPanel({
   gpu,
   vramContext = null,
+  unifiedPool = false,
   sparkId,
   temperatureUnit,
   chip,
@@ -167,6 +171,7 @@ export function GpuPanel({
   const multiGpu = devices.length > 1;
   const breakdown =
     gpu && vramContext ? computeVramBreakdown(gpu.vram, gpu.processes, vramContext) : null;
+  const plainConflict = !hideMemory && !breakdown && unifiedPool ? unifiedVramConflict(gpu?.vram) : null;
 
   const t = gpu?.throttle;
   const thermal = t?.reason === "thermal";
@@ -283,12 +288,14 @@ export function GpuPanel({
                 breakdown={breakdown}
                 showLegend
               />
-              <div className="sp-row">
-                <span className="text-muted">Available</span>
-                <span className={`mono ${headroomTextClass(breakdown.tone)}`}>
-                  {formatMb(breakdown.freeMB)}
-                </span>
-              </div>
+              {breakdown.freeMB != null && (
+                <div className="sp-row">
+                  <span className="text-muted">Available</span>
+                  <span className={`mono ${headroomTextClass(breakdown.tone)}`}>
+                    {formatMb(breakdown.freeMB)}
+                  </span>
+                </div>
+              )}
             </>
           ) : vramTotal > 0 ? (
             <>
@@ -299,7 +306,8 @@ export function GpuPanel({
                 color="bg-info"
                 caption={`${formatMb(vramUsed).replace(/ (GB|MB)$/, "")} / ${formatMb(vramTotal)}`}
               />
-              {gpu.vram.available > 0 && (
+              {plainConflict && <MemoryConflictNotice conflict={plainConflict} />}
+              {!plainConflict && gpu.vram.available > 0 && (
                 <div className="sp-row">
                   <span className="text-muted">Available</span>
                   <span className="mono text-text">{formatMb(gpu.vram.available)}</span>
