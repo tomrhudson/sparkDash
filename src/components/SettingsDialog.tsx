@@ -331,6 +331,21 @@ export function SettingsDialog({ open, onClose, onSaved }: SettingsDialogProps) 
                 checked={settings.showVramBreakdown ?? true}
                 onChange={(v) => update({ showVramBreakdown: v })}
               />
+              <SettingRow title="Health thresholds" help="GPU warning and critical temperatures in °C. Memory uses Linux availability. Critical stays at 1.5 GiB.">
+                <div className="flex flex-wrap gap-2">
+                  {([
+                    ["healthTempWarnC", "Warn °C", 85, 40, 110],
+                    ["healthTempCriticalC", "Critical °C", 90, 40, 110],
+                    ["healthMemWarnGb", "Warn GiB", 3, 1.6, 64],
+                  ] as const).map(([key, label, fallback, min, max]) =>
+                    <label key={key} className="text-xs text-muted">{label}
+                      <input className="field-input field-input--port block" min={min} max={max} step={0.1}
+                        type="number" value={settings[key] ?? fallback}
+                        onChange={e => update({[key]: Number(e.target.value)})}/>
+                    </label>
+                  )}
+                </div>
+              </SettingRow>
               <ToggleRow
                 title="Extended metrics history"
                 help="Keep up to 30 days of system metrics, endpoint rates and model changes on this server. Disabling stops collection and retains existing files."

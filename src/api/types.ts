@@ -199,7 +199,7 @@ export interface GpuThrottle {
 
 /** One health finding for a Spark (server rules in server/health/HealthEvaluator.js). */
 export interface HealthFinding {
-  id: "thermal" | "low-power" | "memory" | "xid" | "oom" | "concurrency" | "link-speed" | "roce-link" | "roce-loss";
+  id: "thermal" | "low-power" | "memory" | "xid" | "oom" | "concurrency" | "link-speed" | "roce-link" | "roce-loss" | "roce-pressure";
   severity: "warn" | "critical";
   title: string;
   detail: string;
@@ -342,7 +342,8 @@ export interface RoceDevice {
   counters: Record<string, number>;
   /** Change since the previous sample. */
   deltas: Record<string, number>;
-  loss: { rising: string[]; streak: number };
+  loss: { rising: string[]; streak: number; ethStreak?: number | null };
+  pressure?: { rising: string[]; streak: number; ethStreak?: number | null };
   /** ethtool -S subset (discards, CRC, pause frames, per-priority). */
   eth: Record<string, number> | null;
   flowControl: { rx: boolean | null; tx: boolean | null } | null;
@@ -729,6 +730,9 @@ export interface Settings {
   /** Serve GET /metrics in Prometheus text format. Off by default (404 when off). */
   prometheusExport: boolean;
   metricsHistory?: boolean;
+  healthTempWarnC?: number;
+  healthTempCriticalC?: number;
+  healthMemWarnGb?: number;
 }
 
 export interface SparksListResponse {

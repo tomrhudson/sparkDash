@@ -968,3 +968,11 @@ The endpoint section shows measured queue depth, running requests and prompt reu
 Model filters apply to endpoint summaries. TensorFold pool data comes from the cache
 group in existing health responses when supported. Shared-pool data is hidden during
 model filtering because it represents the whole engine. No synthetic completions are sent.
+
+### Health thresholds and distributed inference
+
+Settings accepts GPU warning and critical temperatures in °C (85 and 90 by default).
+The Linux available-memory warning defaults to 3 GiB, with a fixed 1.5 GiB critical threshold.
+An explicitly linked worker uses recent increases in its online head's token counters to
+avoid false low-power findings. A rate alone cannot suppress a warning. RoCE reports
+receiver pressure separately from transport loss. These rules only interpret telemetry.
